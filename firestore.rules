@@ -32,12 +32,79 @@ service cloud.firestore {
       return c.userId == request.auth.uid && c.status == 'unused';
     }
 
-    // 活動人數欄位（currentCount 有效報名、paidCount 已繳費）一般會員只能在
-    // 報名／取消時增減，一次最多 4（本人 + 最多 3 位同行孩童），不能亂改成任意數字。
-    function countChangesBySmallStep(field) {
-      let before = resource.data.get(field, 0);
-      let after = request.resource.data.get(field, 0);
-      return after - before <= 4 && before - after <= 4;
+    // ---- 活動人數（currentCount 有效報名、paidCount 已繳費）----
+    // 一般會員只能在「同一筆寫入」裡報名或取消自己的票券時增減人數，而且增減的
+    // 數量必須剛好等於那張票券佔的名額（本人 + 同行孩童）。以前只限制一次 ±4，
+    // 但不限次數，有人可以一直改把活動灌成額滿或歸零。
+    // 票券文件 ID 固定是「活動ID_會員uid」（js/events.js 的 ticketDocId），
+    // 所以規則可以直接找到這次寫入對應的票券。
+    function ownTicketPath(eventId) {
+      return /databases/$(database)/documents/tickets/$(eventId + '_' + request.auth.uid);
+    }
+    function eventPath(eventId) {
+      return /databases/$(database)/documents/events/$(eventId);
+    }
+    function seatsOfTicket(t) {
+      return 1 + t.get('companions', []).size();
+    }
+    // 人數欄位不存在時當 0（舊活動可能沒有 paidCount）
+    function countOf(data, field) {
+      return data.get(field, 0);
+    }
+    // 名額上限：maxCap 沒設定（null 或 0）代表不限
+    function withinCapacity(eventBefore, newCount) {
+      return !(eventBefore.get('maxCap', null) is number) ||
+        eventBefore.maxCap <= 0 ||
+        newCount <= eventBefore.maxCap;
+    }
+    // 活動文件這次的人數變化，剛好是「本人報名（或重新報名）這張票券」
+    function countMatchesOwnRegistration(eventId, ticketAfter) {
+      let seats = seatsOfTicket(ticketAfter);
+      let curBefore = countOf(resource.data, 'currentCount');
+      let curAfter = countOf(request.resource.data, 'currentCount');
+      let paidBefore = countOf(resource.data, 'paidCount');
+      let paidAfter = countOf(request.resource.data, 'paidCount');
+      return ticketAfter.userId == request.auth.uid &&
+        ticketAfter.eventId == eventId &&
+        ticketAfter.isCancelled == false &&
+        curAfter == curBefore + seats &&
+        ((ticketAfter.paymentStatus == 'paid' && paidAfter == paidBefore + seats) ||
+          (ticketAfter.paymentStatus != 'paid' && paidAfter == paidBefore)) &&
+        withinCapacity(resource.data, curAfter);
+    }
+    function ticketWasNewOrCancelled(eventId) {
+      return !exists(ownTicketPath(eventId)) ||
+        get(ownTicketPath(eventId)).data.get('isCancelled', false) == true;
+    }
+    function memberRegistersOwnTicket(eventId) {
+      return existsAfter(ownTicketPath(eventId)) &&
+        ticketWasNewOrCancelled(eventId) &&
+        countMatchesOwnRegistration(eventId, getAfter(ownTicketPath(eventId)).data);
+    }
+    // 活動文件這次的人數變化，剛好是「本人直接取消自己這張票券」
+    function countMatchesOwnCancellation(ticketBefore, ticketAfter) {
+      let seats = seatsOfTicket(ticketBefore);
+      let curBefore = countOf(resource.data, 'currentCount');
+      let curAfter = countOf(request.resource.data, 'currentCount');
+      let paidBefore = countOf(resource.data, 'paidCount');
+      let paidAfter = countOf(request.resource.data, 'paidCount');
+      return ticketBefore.userId == request.auth.uid &&
+        ticketBefore.get('isCancelled', false) != true &&
+        ticketAfter.isCancelled == true &&
+        ticketAfter.get('cancelledBy', null) == 'self' &&
+        curAfter == curBefore - seats &&
+        ((ticketBefore.paymentStatus == 'paid' && paidAfter == paidBefore - seats) ||
+          (ticketBefore.paymentStatus != 'paid' && paidAfter == paidBefore));
+    }
+    function memberCancelsOwnTicket(eventId) {
+      return exists(ownTicketPath(eventId)) &&
+        countMatchesOwnCancellation(get(ownTicketPath(eventId)).data, getAfter(ownTicketPath(eventId)).data);
+    }
+    // 票券端的對應檢查：建立／重新報名時，同一筆寫入裡活動人數必須跟著增加；
+    // 本人取消時必須跟著減少（活動已被刪除的話就不用）
+    function eventCountChangedBy(eventId, delta) {
+      return countOf(getAfter(eventPath(eventId)).data, 'currentCount') ==
+        countOf(get(eventPath(eventId)).data, 'currentCount') + delta;
     }
     // 同行孩童（15 歲以下由家長代為報名）最多 3 位
     function companionsWithinLimit() {
@@ -45,20 +112,39 @@ service cloud.firestore {
     }
 
     // 主辦方名單：手動在 Firebase Console 建立文件，文件 ID = 使用者的 uid
+    // 只能確認「自己是不是主辦方」，不能列出或查看其他主辦方是誰
+    // （以前所有登入者都能讀，等於公開了該鎖定哪幾個帳號）。
+    // 規則裡的 isAdmin() 用 exists() 讀取，不受這裡限制；寄信中繼站也只讀自己的文件。
     match /admins/{adminId} {
-      allow read: if isSignedIn();
+      allow get: if isOwner(adminId);
+      allow list: if false;
       allow write: if false;
     }
 
     // 會員個資：只能看/改自己的，主辦方可讀取所有人、並可更新報到相關欄位
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId);
-      // cancelledEvents：未繳費的報名本人可以直接取消，取消次數只能 +1
+      // 建立：只能寫 js/auth.js ensureUserDoc 會寫的欄位，次數一律從 0 開始，
+      // 不能自己填換工點數、出席次數等（以前建立時不限欄位）。
+      allow create: if isOwner(userId) &&
+        request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'photoURL', 'totalEvents', 'attendedEvents', 'createdAt']) &&
+        request.resource.data.get('uid', userId) == userId &&
+        request.resource.data.get('totalEvents', 0) == 0 &&
+        request.resource.data.get('attendedEvents', 0) == 0 &&
+        request.resource.data.get('email', '') in ['', request.auth.token.get('email', '')];
+      // 本人更新：只能改投保資料（資料維護頁）與報名／取消時的次數 +1。
+      // 姓名、Email、頭像建立後不再由本人修改（程式本來就不會改；姓名是主辦專區會顯示的欄位）。
       allow update: if
         (isOwner(userId) &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'email', 'photoURL', 'totalEvents', 'realName', 'nationalId', 'birthDate', 'cancelledEvents']) &&
+            .hasOnly(['totalEvents', 'realName', 'nationalId', 'birthDate', 'cancelledEvents']) &&
+          // 只有這次有改到的投保欄位才檢查格式，舊資料不影響報名、取消
+          (!('realName' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            (request.resource.data.realName is string && request.resource.data.realName.size() <= 50)) &&
+          (!('nationalId' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            (request.resource.data.nationalId is string && request.resource.data.nationalId.size() <= 20)) &&
+          (!('totalEvents' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            request.resource.data.totalEvents == countOf(resource.data, 'totalEvents') + 1) &&
           (!('cancelledEvents' in request.resource.data.diff(resource.data).affectedKeys()) ||
             request.resource.data.cancelledEvents == resource.data.get('cancelledEvents', 0) + 1)) ||
         isAdmin();
@@ -73,8 +159,7 @@ service cloud.firestore {
       allow update: if isAdmin() ||
         (isSignedIn() &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentCount', 'paidCount']) &&
-          countChangesBySmallStep('currentCount') &&
-          countChangesBySmallStep('paidCount'));
+          (memberRegistersOwnTicket(eventId) || memberCancelsOwnTicket(eventId)));
     }
 
     // 報名票券：本人與主辦方可讀；本人建立自己的票券、只能改繳費狀態；報到狀態只能由主辦方更新
@@ -89,8 +174,12 @@ service cloud.firestore {
       // 'paid'，不用先走 unpaid → pending → paid；這裡用 get() 去查真正的
       // 活動價格做確認，不能只信任前端送來的資料，不然任何人都能對付費
       // 活動謊報自己已經繳費。
+      // 票券 ID 必須是「活動ID_本人uid」（一人一場一張），而且同一筆寫入裡
+      // 活動人數要剛好增加這張票券佔的名額（活動文件那邊的規則會檢查名額上限）。
       allow create: if isSignedIn() &&
         request.resource.data.userId == request.auth.uid &&
+        ticketId == request.resource.data.eventId + '_' + request.auth.uid &&
+        eventCountChangedBy(request.resource.data.eventId, seatsOfTicket(request.resource.data)) &&
         request.resource.data.isCheckedIn == false &&
         request.resource.data.isCancelled == false &&
         hasCompleteProfile(request.auth.uid) &&
@@ -137,13 +226,18 @@ service cloud.firestore {
             .hasOnly(['isCancelled', 'cancelledAt', 'refundPercent', 'cancelledBy']) &&
           request.resource.data.isCancelled == true &&
           request.resource.data.refundPercent == 0 &&
-          request.resource.data.cancelledBy == 'self') ||
+          request.resource.data.cancelledBy == 'self' &&
+          // 同一筆寫入裡活動人數要扣回這張票券的名額（活動已被刪除的話不用）
+          (!exists(eventPath(resource.data.eventId)) ||
+            eventCountChangedBy(resource.data.eventId, 0 - seatsOfTicket(resource.data)))) ||
         // 本人針對「先前取消過的同一張票券」重新報名：整份重置回剛報名的狀態，
         // 但活動不能被換成別的（eventId 必須不變）。跟上面的 create 規則一樣，
         // 免費活動可以直接是 paid，一樣要用 get() 查真正的活動價格做確認。
         (ticketOwnedByCaller() && resource.data.get('isCancelled', false) == true &&
           request.resource.data.userId == request.auth.uid &&
           request.resource.data.eventId == resource.data.eventId &&
+          ticketId == request.resource.data.eventId + '_' + request.auth.uid &&
+          eventCountChangedBy(request.resource.data.eventId, seatsOfTicket(request.resource.data)) &&
           request.resource.data.isCheckedIn == false &&
           request.resource.data.isCancelled == false &&
           hasCompleteProfile(request.auth.uid) &&
@@ -205,11 +299,19 @@ service cloud.firestore {
     // 活動評價：所有人可讀；本人只能新增自己的評價一次，修改/刪除交由主辦方處理
     match /reviews/{reviewId} {
       allow read: if true;
+      // 評價 ID 固定是「活動ID_本人uid」，所以每人每場只能評一次（已存在就變成
+      // 更新，會被擋下）；而且必須真的有報到過那場活動。
       allow create: if isSignedIn() &&
+        reviewId == request.resource.data.eventId + '_' + request.auth.uid &&
         request.resource.data.userId == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['userId', 'eventId', 'rating', 'comment', 'createdAt']) &&
         request.resource.data.rating is int &&
         request.resource.data.rating >= 1 &&
-        request.resource.data.rating <= 5;
+        request.resource.data.rating <= 5 &&
+        request.resource.data.get('comment', '') is string &&
+        request.resource.data.get('comment', '').size() <= 1000 &&
+        exists(ownTicketPath(request.resource.data.eventId)) &&
+        get(ownTicketPath(request.resource.data.eventId)).data.get('isCheckedIn', false) == true;
       allow update, delete: if isAdmin();
     }
   }

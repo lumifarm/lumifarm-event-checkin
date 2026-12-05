@@ -32,7 +32,7 @@ export function renderReview(container) {
         </div>
         <div>
           <label class="text-sm text-gray-600 mb-1 block">文字回饋</label>
-          <textarea id="review-comment" rows="4" class="w-full border rounded-lg p-2" placeholder="分享你的參加心得..."></textarea>
+          <textarea id="review-comment" rows="4" maxlength="1000" class="w-full border rounded-lg p-2" placeholder="分享你的參加心得..."></textarea>
         </div>
         <button type="submit" class="btn-primary w-full">送出評價</button>
       </form>

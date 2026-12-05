@@ -1,7 +1,8 @@
 import { db, auth } from "./firebase-config.js";
 import {
   collection,
-  addDoc,
+  doc,
+  setDoc,
   serverTimestamp,
   query,
   where,
@@ -20,7 +21,9 @@ export async function submitReview(eventId, rating, comment) {
   const existing = await getDocs(q);
   if (!existing.empty) throw new Error("你已經評價過這個活動了");
 
-  await addDoc(collection(db, "reviews"), {
+  // 評價文件 ID 固定是「活動ID_會員uid」：Firestore 規則靠這個限制每人每場只能評一次，
+  // 並檢查同一個 ID 的票券確實已報到
+  await setDoc(doc(db, "reviews", `${eventId}_${user.uid}`), {
     userId: user.uid,
     eventId,
     rating,
