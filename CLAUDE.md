@@ -9,4 +9,5 @@
   - 寄信一律走 `js/notify.js` → 寄信中繼站 Worker（`worker/mailer.js`），不要在前端直接呼叫 EmailJS。
 - **新增或修改 Tailwind class 後要重新產生 `css/tailwind.css`**（指令在 README）。
 - 改了 `css/`、`vendor/` 或 `index.html` 的外部資源，`sw.js` 的 `VERSION` 要加一版。
+- `index.html` 有 CSP（meta）。新增外部 API／iframe／腳本來源時要同步加進 CSP，不要加 `'unsafe-inline'` 到 `script-src`。
 - 推到 `main` 就會由 GitHub Pages 上線（約 1 分鐘）。驗證正式站用背景指令輪詢，不要用 sleep。

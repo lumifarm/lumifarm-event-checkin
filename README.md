@@ -270,6 +270,9 @@ Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方�
   升級時下載新版、和 npm 公布的雜湊值比對後替換，並更新 `index.html` 與 `sw.js` 的檔名。
 - **Firebase SDK**：仍從 Google 的 `www.gstatic.com` 載入（固定版本 10.13.0）。
 - 改了這些檔案後，把 `sw.js` 的 `VERSION` 加一版，讓已安裝 App 的手機丟掉舊快取。
+- **內容安全政策（CSP）**：`index.html` 開頭的 `<meta http-equiv="Content-Security-Policy">` 只允許自己網站、Firebase／Google 登入（`www.gstatic.com`、`apis.google.com`、`*.googleapis.com`、`lumifarm-event-checkin.firebaseapp.com`）、Google 字型與寄信中繼站。萬一哪裡有注入漏洞，外部程式、行內程式、`onerror` 這類屬性和把資料傳到其他網站都會被瀏覽器擋下。
+  **新增外部服務（新的 API 網址、新的嵌入內容）時，要把網域加進對應項目**（API 加 `connect-src`、iframe 加 `frame-src`），不然會被擋，瀏覽器主控台會出現「violates the following Content Security Policy directive」。活動海報圖片允許任何 `https:` 網址。
+  GitHub Pages 不能設定 HTTP 標頭，所以用 meta；meta 版不支援 `frame-ancestors`（防止被其他網站嵌入）。
 
 ## 本機測試
 
