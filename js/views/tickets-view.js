@@ -459,10 +459,10 @@ export function renderTickets(container) {
 
     profileSection.innerHTML = `
       <div class="flex items-center gap-4">
-        <img src="${user.photoURL || ""}" class="w-16 h-16 rounded-full border" />
+        <img src="${escapeHtml(user.photoURL || "")}" class="w-16 h-16 rounded-full border" />
         <div>
-          <p class="text-xl font-bold">${user.displayName || ""}</p>
-          <p class="text-sm text-gray-500">${user.email || ""}</p>
+          <p class="text-xl font-bold">${escapeHtml(user.displayName || "")}</p>
+          <p class="text-sm text-gray-500">${escapeHtml(user.email || "")}</p>
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 mt-4 text-center">

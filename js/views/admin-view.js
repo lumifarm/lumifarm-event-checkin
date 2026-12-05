@@ -75,6 +75,23 @@ function toDatetimeLocalValue(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// 下拉選單一律用這個函式填：選項文字用 textContent 寫入，不用 innerHTML 拼字串。
+// 會員姓名是會員自己能修改的欄位（Firestore 規則允許），如果拼進 innerHTML，
+// 有人把名字改成 <img src=x onerror=...> 就會在主辦方的瀏覽器裡以主辦方權限執行，
+// 進而讀走所有會員的身分證字號。新版 Chrome 的 <select> 也會解析 <img> 等標籤，
+// 所以放在 <option> 裡一樣危險。活動名稱雖然只有主辦方能寫，也一併用這個函式。
+// options：[{ value, label }]
+function setSelectOptions(selectEl, options) {
+  selectEl.replaceChildren(
+    ...options.map(({ value, label }) => {
+      const opt = document.createElement("option");
+      opt.value = value ?? "";
+      opt.textContent = label ?? "";
+      return opt;
+    })
+  );
+}
+
 // 每一列都用 createElement + textContent 手動組，不用 innerHTML 拼字串：
 // 使用者姓名（Google 顯示名稱）跟匯款備註都是使用者能自由輸入的文字，
 // 直接塞進 innerHTML 會讓惡意內容在主辦方的瀏覽器裡被當成程式碼執行。
@@ -980,9 +997,10 @@ export function renderAdmin(container) {
 
   async function populateNoticeEventSelect() {
     noticeEventsCache = await listEvents();
-    noticeEventSelect.innerHTML = noticeEventsCache
-      .map((ev) => `<option value="${ev.id}">${ev.title || "（未命名活動）"}</option>`)
-      .join("");
+    setSelectOptions(
+      noticeEventSelect,
+      noticeEventsCache.map((ev) => ({ value: ev.id, label: ev.title || "（未命名活動）" }))
+    );
     // 預設選最近一場還沒結束的活動
     const upcoming = noticeEventsCache.find((ev) => (ev.date?.toMillis?.() ?? 0) >= Date.now());
     if (upcoming) noticeEventSelect.value = upcoming.id;
@@ -1173,9 +1191,10 @@ export function renderAdmin(container) {
 
   async function populateRosterEventSelect() {
     rosterEventsCache = await listEvents();
-    rosterEventSelect.innerHTML = rosterEventsCache
-      .map((ev) => `<option value="${ev.id}">${ev.title || "（未命名活動）"}（${formatDate(ev.date)}）</option>`)
-      .join("");
+    setSelectOptions(
+      rosterEventSelect,
+      rosterEventsCache.map((ev) => ({ value: ev.id, label: `${ev.title || "（未命名活動）"}（${formatDate(ev.date)}）` }))
+    );
     // 預設選最近一場還沒結束的活動，比較常用
     const now = Date.now();
     const upcoming = rosterEventsCache.find((ev) => (ev.date?.toMillis?.() ?? 0) >= now);
@@ -1505,9 +1524,10 @@ export function renderAdmin(container) {
 
   async function populateInsuranceEventSelect() {
     insuranceEventsCache = await listEvents();
-    insuranceEventSelect.innerHTML = insuranceEventsCache
-      .map((ev) => `<option value="${ev.id}">${ev.title || "（未命名活動）"}</option>`)
-      .join("");
+    setSelectOptions(
+      insuranceEventSelect,
+      insuranceEventsCache.map((ev) => ({ value: ev.id, label: ev.title || "（未命名活動）" }))
+    );
   }
 
   insuranceEventSelect.addEventListener("change", () => {
@@ -1566,9 +1586,10 @@ export function renderAdmin(container) {
 
   async function populateQuestionsEventSelect() {
     questionsEventsCache = await listEvents();
-    questionsEventSelect.innerHTML = questionsEventsCache
-      .map((ev) => `<option value="${ev.id}">${ev.title || "（未命名活動）"}</option>`)
-      .join("");
+    setSelectOptions(
+      questionsEventSelect,
+      questionsEventsCache.map((ev) => ({ value: ev.id, label: ev.title || "（未命名活動）" }))
+    );
     renderQuestionsAnswers();
   }
 
@@ -1624,14 +1645,19 @@ export function renderAdmin(container) {
   async function populateWorkPointsForm() {
     wpUsersCache = await listAllUsers();
     wpUsersCache.sort((a, b) => (a.name || "").localeCompare(b.name || "", "zh-Hant"));
-    wpUserSelect.innerHTML = wpUsersCache
-      .map((u) => `<option value="${u.id}">${u.name || "（未命名）"}（${u.email || ""}）· 目前 ${u.workPoints || 0} 點</option>`)
-      .join("");
+    setSelectOptions(
+      wpUserSelect,
+      wpUsersCache.map((u) => ({
+        value: u.id,
+        label: `${u.name || "（未命名）"}（${u.email || ""}）· 目前 ${u.workPoints || 0} 點`,
+      }))
+    );
 
     wpEventsCache = await listEvents();
-    wpEventSelect.innerHTML =
-      `<option value="">（不指定）</option>` +
-      wpEventsCache.map((ev) => `<option value="${ev.id}">${ev.title || "（未命名活動）"}</option>`).join("");
+    setSelectOptions(wpEventSelect, [
+      { value: "", label: "（不指定）" },
+      ...wpEventsCache.map((ev) => ({ value: ev.id, label: ev.title || "（未命名活動）" })),
+    ]);
 
     renderWpHistory();
   }
@@ -1711,9 +1737,10 @@ export function renderAdmin(container) {
 
   async function populateWpBulkEventSelect() {
     wpBulkEventsCache = await listEvents();
-    wpBulkEventSelect.innerHTML = wpBulkEventsCache
-      .map((ev) => `<option value="${ev.id}">${ev.title || "（未命名活動）"}</option>`)
-      .join("");
+    setSelectOptions(
+      wpBulkEventSelect,
+      wpBulkEventsCache.map((ev) => ({ value: ev.id, label: ev.title || "（未命名活動）" }))
+    );
     updateWpBulkCount();
   }
 
