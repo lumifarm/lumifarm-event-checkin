@@ -166,7 +166,7 @@ function mailResultMessage(
   return mail.ok
     ? `✅ ${prefix}${label}已寄到 ${email}`
     : `${prefix ? `${prefix}但` : ""}${label}沒有寄出：${mail.reason}。\n\n${
-        retryHint ? `可以暫時關閉廣告攔截器、重新整理頁面後，${retryHint}，或` : "請"
+        retryHint ? `可以重新整理頁面後，${retryHint}，或` : "請"
       }自行通知 ${email || "會員"}。`;
 }
 
@@ -1119,11 +1119,11 @@ export function renderAdmin(container) {
       const mail = await notifyMember({ toEmail: recipients[i], subject: noticeSubjectInput.value, lines });
       if (mail.ok) sent += 1;
       else failed.push(recipients[i]);
-      // 寄不出去的原因是 EmailJS 根本沒載入（多半是廣告攔截器），後面也不用再試了
-      if (!mail.ok && i === 0 && /沒有載入|尚未設定/.test(mail.reason)) {
+      // 第一封就因為設定、連線或權限問題寄不出去，後面也不用再試了
+      if (!mail.ok && i === 0 && /還沒設定|連不到|只接受|需要先登入|沒有權限/.test(mail.reason)) {
         failed.push(...recipients.slice(1));
         noticeSendProgress.textContent = "";
-        alert(`沒有寄出：${mail.reason}。\n請暫時關閉廣告攔截器、重新整理後再試，或改用「改用 Gmail 寄送」。`);
+        alert(`沒有寄出：${mail.reason}。\n請重新整理後再試，或改用「改用 Gmail 寄送」。`);
         break;
       }
       if (i < recipients.length - 1) await new Promise((r) => setTimeout(r, DIRECT_SEND_GAP_MS));
@@ -1370,7 +1370,7 @@ export function renderAdmin(container) {
       actions.appendChild(remindBtn);
     }
 
-    // 確認收款時如果信沒寄出去（例如被廣告攔截器擋住），可以在這裡重寄
+    // 確認收款時如果信沒寄出去（例如網路問題或額度用完），可以在這裡重寄
     if (isPaidEvent && t.paymentStatus === "paid") {
       const resendBtn = document.createElement("button");
       resendBtn.type = "button";

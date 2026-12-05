@@ -1,8 +1,8 @@
 import { auth } from "../firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
-import { notifyMember, CONTACT_EMAIL } from "../notify.js";
+import { sendContactMessage, CONTACT_EMAIL } from "../notify.js";
 
-// 「聯絡我們」留言板：選類別、填姓名／Email／留言，送出後用 EmailJS 直接寄到
+// 「聯絡我們」留言板：選類別、填姓名／Email／留言，送出後經寄信中繼站（Worker）寄到
 // 主辦方信箱（沿用寄給會員的通用樣板，收件人換成主辦方），不需要登入，方便
 // 想合作開課的外部單位也能留言。不另外存進資料庫。
 export const CONTACT_CATEGORIES = ["報名系統的使用問題", "使用心得建議", "合作開課意願", "其他"];
@@ -113,9 +113,7 @@ export function renderContact(container) {
 
     submitBtn.disabled = true;
     submitBtn.textContent = "送出中...";
-    const mail = await notifyMember({
-      toEmail: CONTACT_EMAIL,
-      toName: "光農合作社群",
+    const mail = await sendContactMessage({
       subject: `【聯絡我們｜${category}】${name}`,
       replyTo: email,
       lines: [
@@ -139,10 +137,10 @@ export function renderContact(container) {
       showResult("✅ 已送出，謝謝你的留言！我們會盡快用 Email 回覆你。", true);
       return;
     }
-    // 寄不出去（多半是廣告攔截器擋住 EmailJS）：保留填好的內容，請對方改用自己的信箱寄
+    // 寄不出去（網路問題或寄信服務額度用完）：保留填好的內容，請對方改用自己的信箱寄
     resultEl.textContent = "";
     resultEl.className = "text-sm text-red-600";
-    resultEl.append(`留言沒有送出（${mail.reason}）。請暫時關閉廣告攔截器後再試一次，或直接寫信到 `);
+    resultEl.append(`留言沒有送出（${mail.reason}）。請稍後再試一次，或直接寫信到 `);
     const link = document.createElement("a");
     link.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`【聯絡我們｜${category}】${name}`)}&body=${encodeURIComponent(message)}`;
     link.className = "underline font-bold";

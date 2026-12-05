@@ -27,17 +27,17 @@
 - **PWA（加到手機主畫面）**：`manifest.webmanifest` + `sw.js`（Service Worker）+ `js/pwa.js`。
   - 主畫面圖示在 `assets/icons/`（從 `assets/logo.webp` 裁出來的 192/512、Android 可遮罩版 maskable、iPhone 的 apple-touch-icon 180、favicon）。
   - 導覽列的「📲 安裝 App」：Android／電腦版 Chrome 直接跳出安裝視窗；iPhone 顯示「Safari 分享 → 加入主畫面」教學；LINE、Facebook 內建瀏覽器提示先改用 Safari／Chrome 開啟。已經是從主畫面打開的不會顯示。
-  - Service Worker：自己網站的檔案「先問伺服器有沒有新版」（network-first，最多等 4 秒），所以更新上線後重新打開就是新版；Firebase SDK、Tailwind、QR Code 等外部函式庫先用快取、背景更新；Firestore／登入／EmailJS 等 API 不攔截。網站有改版但想強制所有人丟掉舊快取時，把 `sw.js` 的 `VERSION` 改成新的值。
+  - Service Worker：自己網站的檔案「先問伺服器有沒有新版」（network-first，最多等 4 秒），所以更新上線後重新打開就是新版；Firebase SDK、Tailwind、QR Code 等外部函式庫先用快取、背景更新；Firestore／登入／寄信中繼站等 API 不攔截。網站有改版但想強制所有人丟掉舊快取時，把 `sw.js` 的 `VERSION` 改成新的值。
   - **離線票券**（`js/offlineTickets.js`）：「我的票券」每次成功載入，會把還沒結束、沒取消的票券（QR Code 需要的代碼、活動名稱／時間／地點、同行孩童）存在這支手機的 localStorage；離線或 8 秒還載入不完（活動現場收訊差）時，改顯示存下來的 QR Code，照樣可以報到。登出時清掉。
   - iPhone 從主畫面打開的 App 跟 Safari 的登入狀態是分開的，第一次打開要再登入一次。
-- **聯絡我們**：`#/contact`（導覽列「聯絡我們」），留言板有「報名系統的使用問題、使用心得建議、合作開課意願、其他」四個類別，填稱呼／Email／留言後送出，用 EmailJS 直接寄到主辦方信箱（`js/views/contact-view.js`）。不需要登入（已登入會自動帶入名字與 Email），方便外部單位洽詢合作；沿用寄給會員的通用樣板，只是收件人換成 `CONTACT_EMAIL`（不用多開樣板）。防濫用：隱藏的防機器人欄位、同一個瀏覽器 1 分鐘內只能送一次、留言最多 1000 字。寄不出去時（例如廣告攔截器）會保留內容並提供直接寫信的連結。會員樣板的 Reply To 設成 `{{reply_to}}` 的話，主辦方收到留言直接按回覆就會回給留言者（其他寄給會員的信則回到主辦方信箱）。
+- **聯絡我們**：`#/contact`（導覽列「聯絡我們」），留言板有「報名系統的使用問題、使用心得建議、合作開課意願、其他」四個類別，填稱呼／Email／留言後送出，經寄信中繼站寄到主辦方信箱（`js/views/contact-view.js`）。不需要登入（已登入會自動帶入名字與 Email），方便外部單位洽詢合作；沿用寄給會員的通用樣板，只是收件人換成 `CONTACT_EMAIL`（不用多開樣板）。防濫用：隱藏的防機器人欄位、同一個瀏覽器 1 分鐘內只能送一次、留言最多 1000 字。寄不出去時會保留內容並提供直接寫信的連結。會員樣板的 Reply To 設成 `{{reply_to}}` 的話，主辦方收到留言直接按回覆就會回給留言者（其他寄給會員的信則回到主辦方信箱）。
 - **FAQ／常見問題頁面**：`#/faq`，整理登入、繳費、取消、報到、評價等常見問題的問答，導覽列有「常見問題」連結。
 - **投保個資（資料維護）**：活動需要幫參加者投保，點右上角自己的頭像/名稱會出現「資料維護」選項（`#/profile`），可以填寫並隨時修改真實姓名、身分證字號、出生年月日。這三個欄位沒填齊之前無法報名任何活動，報名按鈕會被 Firestore 規則擋下來並引導去補資料；主辦專區也能匯出某活動的投保名單（詳見下方「投保個資與投保名單」）。
 - **換工點數**：活動標籤多一個「換工活動」，代表農務協助（拔草、澆水、種植等）。主辦專區可以針對某場換工活動「一鍵發放」點數給所有已報到的會員，不需要會員另外上傳照片，詳見下方「換工點數」一節。
 - **出席折扣券**：一般活動（不含換工活動）累積出席滿一定次數，系統自動核發一張折扣券，下次報名付費活動自動套用、不能跟其他優惠併用，詳見下方「出席折扣券」一節。
 - **自然風視覺主題**：整體改成木頭棕、葉綠、陽光暖黃、米白的自然色調，`css/style.css` 定義了 `.card`（米白底、淡木框、暖色陰影，取代原本純白卡片）、`.hero-banner`（活動列表頁頂部的綠到金漸層橫幅）、`.site-nav`（導覽列的深綠漸層 + 陽光色底邊線）等共用樣式，標題改用 Noto Serif TC 字型，各頁面標題加上對應的植物/陽光 emoji（🌾🎫🌳🪴🌻🌱等）。改配色/字型只要動 `css/style.css` 開頭的 CSS 變數即可。
 - **會員通知信**：報名成功後寄信到會員的 Google 信箱，告知報名成功與三天內的繳費期限、匯款資訊；主辦方確認收款後再寄一封「已確認收到匯款」。
-- **即時通知主辦方**：會員送出繳費通知、申請取消，或免費活動報名成功時，會用 EmailJS 直接從瀏覽器發信到主辦方信箱，不用自己盯著主辦專區才會知道，詳見下方「即時通知主辦方（EmailJS）」一節。
+- **即時通知主辦方**：會員送出繳費通知、申請取消，或免費活動報名成功時，會寄信到主辦方信箱，不用自己盯著主辦專區才會知道，詳見下方「寄信（EmailJS + 寄信中繼站 Worker）」一節。
 
 ## 架構
 
@@ -64,7 +64,7 @@ js/tags.js                活動標籤：從 Firestore 讀取/快取、新增/�
 js/profile.js             投保個資（真實姓名/身分證字號/出生年月日）的讀取、驗證、更新
 js/workPoints.js          換工點數的讀取、發放/扣點、歷史紀錄
 js/discounts.js           出席折扣券的門檻計算、核發、讀取
-js/notify.js              用 EmailJS 從瀏覽器直接發信通知主辦方（繳費/取消申請）
+js/notify.js              寄信統一入口，經寄信中繼站（worker/mailer.js）寄出
 js/courseStatus.js        最低開課人數的開課狀態計算（招生中／確定開課／不開課）
 js/registerAction.js      活動列表卡片與活動詳情頁共用的報名區塊（按鈕、報名/繳費狀態、報名前問卷）
 js/views/*.js             各路由畫面：把 HTML 畫進傳入的容器、回傳 cleanup 函式
@@ -103,21 +103,26 @@ firestore.rules           Firestore 安全性規則
 
 免費活動（`price` 是 0）例外：報名當下票券直接建立成 `paid`，不用走匯款通知這一段。Firestore 規則會用 `get()` 讀真正的活動價格做確認，不是只信任前端送來的資料，所以沒辦法對付費活動謊報自己免費/已繳費。
 
-## 即時通知主辦方（EmailJS）
+## 寄信（EmailJS + 寄信中繼站 Worker）
 
-這個系統是純靜態網站 + Firebase 免費方案，沒有後端伺服器，沒辦法用「資料一有變動就自動觸發」這種標準做法（那需要 Cloud Functions，一樣得升級 Blaze 方案）。改用 [EmailJS](https://www.emailjs.com/) 直接從**會員自己的瀏覽器**發信到主辦方信箱，完全不需要自己的伺服器：
+所有信件（通知主辦方、寄給會員、聯絡我們）都經過 **Cloudflare Worker 寄信中繼站**（程式碼在 `worker/mailer.js`），由 Worker 用 EmailJS 的 **Private Key** 呼叫 EmailJS 寄出。瀏覽器裡不再載入 EmailJS SDK，也不再直接呼叫 EmailJS。
 
-- `js/notify.js` 的 `notifyAdmin()` 是唯一的進入點，裡面寫死了 EmailJS 的 Service ID、Template ID、Public Key（Public Key 本來就是設計成可以放在前端的，不是密鑰，防濫用是靠 EmailJS 後台的用量額度）。
-- 目前會在這兩個動作**送出成功之後**呼叫（`js/views/tickets-view.js`）：
-  1. 會員按「我已完成匯款，通知確認」（付費活動的繳費通知）
-  2. 會員送出「申請取消報名」
-  3. 免費活動報名當下（`js/views/events-view.js`），因為免費活動報名等於直接完成繳費
-  
-  付費活動單純「報名但還沒繳費」不會發信，避免主辦方被還沒真的收到錢的報名洗版。
-- 通知失敗（例如 EmailJS 額度用完、網路問題）只會在瀏覽器 console 留紀錄，**不會**擋住原本的操作——繳費通知、取消申請都已經先成功寫進 Firestore，通知本身晚到或沒寄到不影響資料正確性，這是刻意的設計（`notifyAdmin` 內部自己 try/catch，呼叫端也不用 `await` 它）。
-- EmailJS 免費方案每月 200 封，以目前的規模（一個月一場、10~20 人）遠遠夠用。
-- **寄給會員的信**（`js/memberEmails.js` → `notifyMember()`）：報名成功時寄到會員的 Google 帳號信箱（付費活動附上匯款資訊、應繳金額與繳費期限；免費活動只告知報名成功），主辦方按「確認已收款」時寄「已確認收到匯款」。用的是第二個 EmailJS 樣板（`js/notify.js` 的 `EMAILJS_MEMBER_TEMPLATE_ID`，還沒填就會略過不寄）：樣板的 To Email 設成 `{{to_email}}`、Subject 設成 `{{subject}}`、內容設成 `{{{message_html}}}`（三個大括號，內容已經在程式裡做過 HTML escape、用 `<br>` 換行）。報名確認信是從會員自己的瀏覽器寄出，會員裝了廣告攔截器一樣可能寄不出去。
-- 如果要換收信信箱或改通知內容，去 EmailJS 後台改 Email Service／Template 即可，不用改程式碼；要新增別的觸發時機（例如新增活動時通知），在對應的操作成功之後呼叫 `notifyAdmin({...})` 就好。
+為什麼：EmailJS 的 Public Key、Service ID、樣板 ID 都在公開程式碼裡，「寄給會員」的樣板收件人又是 `{{to_email}}`，以前任何人都能拿這些值冒用光農名義寄信給任何人。現在 EmailJS 後台設成 **Server-side（必須用 Private Key）**，Private Key 只存在 Worker 的 Secret 裡。
+
+Worker 的權限規則（`js/notify.js` 帶 Firebase 登入憑證呼叫）：
+
+| 類型 | 前端函式 | 需要登入 | 收件人 |
+|---|---|---|---|
+| `admin-notice` | `notifyAdmin()` | 是 | 寫死在 EmailJS 主辦方樣板裡；會員 Email 由 Worker 依登入憑證填入 |
+| `member` | `notifyMember()` | 是 | 主辦方（Firestore `admins/{uid}` 存在）可寄給任何人；一般會員只能寄給自己登入的 Email |
+| `contact` | `sendContactMessage()` | 否 | 固定 `info@lumifarm.org`（Worker 寫死，不接受前端指定） |
+
+- 內文一律由 Worker 做 HTML escape 再用 `<br>` 接起來；主旨的特殊字元也由 Worker 換成全形字。
+- 寄信失敗只回傳 `{ ok:false, reason }`，**不會**擋住原本的操作（繳費通知、取消申請都已經先寫進 Firestore）。
+- EmailJS 免費方案每月 200 封；行前通知每位收件人用 1 封。
+- 樣板設定：會員樣板 To Email `{{to_email}}`、Subject `{{subject}}`、內容 `{{{message_html}}}`、Reply To `{{reply_to}}`。
+- **更新 Worker**：改 `worker/mailer.js` 後，到 Cloudflare 後台 Workers & Pages → `lumifarm-mailer` → Edit code 貼上新版 → Deploy。Worker 網址寫在 `js/notify.js` 的 `MAILER_URL`。
+- 本機測試權限規則：見 `worker/README.md`。
 
 ## 投保個資與投保名單
 

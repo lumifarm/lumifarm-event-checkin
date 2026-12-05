@@ -1,92 +1,92 @@
-// 通知主辦方用：會員回報繳費、申請取消等需要主辦方立即處理的動作發生時
-// 呼叫，直接用 EmailJS 從瀏覽器發信到主辦方信箱，不需要後端伺服器（這個
-// 專案是純靜態網站 + Firebase 免費方案，沒有 Cloud Functions 可以用）。
+// 寄信統一走「寄信中繼站」（Cloudflare Worker，程式碼在 worker/mailer.js）。
 //
-// EmailJS 的 Public Key 本來就是設計成可以放在前端程式碼裡的（不是密鑰），
-// 濫用防護是靠 EmailJS 後台的用量額度，不是靠隱藏這組 key。
-const EMAILJS_PUBLIC_KEY = "BcWO0rGunj8MWbrKk";
-const EMAILJS_SERVICE_ID = "service_tyvivco";
-const EMAILJS_TEMPLATE_ID = "template_lu5fryg";
-// 寄給會員用的第二個樣板（收件人是 {{to_email}}，內容是 {{{message_html}}}）。
-// 還沒在 EmailJS 後台建立、填入 ID 之前留空字串，notifyMember 會直接略過不寄。
-const EMAILJS_MEMBER_TEMPLATE_ID = "template_5gxt22g";
-// 主辦方信箱：「聯絡我們」的留言用寄給會員的同一個通用樣板寄到這裡
-// （EmailJS 免費方案只有兩個樣板，這樣不用再多開一個）
+// 為什麼不再從瀏覽器直接用 EmailJS 寄：EmailJS 的金鑰和樣板 ID 都寫在這個公開
+// 程式碼裡，「寄給會員」的樣板收件人又是變數，任何人都能拿去冒用光農名義寄信給
+// 任何人。現在 EmailJS 的 Private Key 只存在 Worker 裡，這裡寄信時帶上 Firebase
+// 登入憑證，由 Worker 判斷能不能寄、能寄給誰：
+//   - 主辦方：可以寄給任何會員（確認收款、匯款提醒、取消通知、行前通知）
+//   - 一般會員：只能寄給自己（報名成功信）
+//   - 未登入：只能寄「聯絡我們」到主辦方信箱
+import { auth } from "./firebase-config.js";
+
+// Worker 的網址（在 Cloudflare 建立 Worker 後填入）
+const MAILER_URL = "__MAILER_URL__";
+
+// 主辦方信箱：「聯絡我們」的留言寄到這裡（Worker 端也寫死同一個信箱，不接受前端指定）
 export const CONTACT_EMAIL = "info@lumifarm.org";
 
-let initialized = false;
+const ERROR_REASONS = {
+  login_required: "需要先登入才能寄信",
+  recipient_not_allowed: "沒有權限寄信給這個收件人",
+  bad_recipient: "收件人信箱格式不正確",
+  bad_reply_to: "Email 格式不正確",
+  forbidden_origin: "寄信服務只接受報名系統網站的請求",
+  server_not_configured: "寄信服務還沒設定完成",
+  send_failed: "寄信服務（EmailJS）回傳錯誤，可能是本月額度用完",
+};
 
-// EmailJS 用 {{變數}} 帶入時會把 / & < > " ' ` = 轉成 HTML 編碼（例如 / 變成
-// &#x2F;），信件內容是 HTML 所以顯示正常，但主旨是純文字，會直接看到那串
-// 編碼。所以要放進主旨的文字先把這些字元換成外觀一樣的全形字。
-const SUBJECT_CHAR_MAP = { "/": "／", "&": "＆", "<": "＜", ">": "＞", '"': "＂", "'": "＇", "`": "｀", "=": "＝" };
-function subjectSafe(str) {
-  return String(str ?? "").replace(/[/&<>"'`=]/g, (c) => SUBJECT_CHAR_MAP[c]);
-}
-
-function ensureInit() {
-  if (initialized || !window.emailjs) return;
-  window.emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
-  initialized = true;
+async function postToMailer(payload, { requireLogin = true } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  const user = auth.currentUser;
+  if (user) {
+    headers.Authorization = `Bearer ${await user.getIdToken()}`;
+  } else if (requireLogin) {
+    return { ok: false, reason: ERROR_REASONS.login_required };
+  }
+  let res;
+  try {
+    res = await fetch(MAILER_URL, { method: "POST", headers, body: JSON.stringify(payload) });
+  } catch (e) {
+    return { ok: false, reason: "連不到寄信服務，請確認網路連線後再試" };
+  }
+  const data = await res.json().catch(() => ({}));
+  if (res.ok && data.ok) return { ok: true };
+  const reason = ERROR_REASONS[data.error] || `寄信服務回傳錯誤（${res.status}）`;
+  return { ok: false, reason: data.detail ? `${reason}：${data.detail}` : reason };
 }
 
 // 通知只是提醒主辦方去後台看，不是核心流程的一部分：failure 只印在
 // console，絕對不能讓通知寄送失敗擋住使用者原本的操作（繳費通知、取消
 // 申請都已經先成功寫進 Firestore，通知晚到或沒寄到不影響資料本身）。
-export async function notifyAdmin({ noticeType, eventTitle, memberName, memberEmail, detail }) {
-  ensureInit();
-  if (!window.emailjs) {
-    console.warn("EmailJS 尚未載入，略過主辦方通知");
-    return;
-  }
+// 收件人寫死在 EmailJS 的主辦方樣板裡；會員 Email 由 Worker 依登入憑證填入。
+export async function notifyAdmin({ noticeType, eventTitle, memberName, detail }) {
   try {
-    await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-      notice_type: subjectSafe(noticeType),
-      event_title: subjectSafe(eventTitle || "（未命名活動）"),
+    const result = await postToMailer({
+      kind: "admin-notice",
+      notice_type: noticeType,
+      event_title: eventTitle || "（未命名活動）",
       member_name: memberName || "",
-      member_email: memberEmail || "",
       detail: detail || "",
-      time: new Date().toLocaleString("zh-TW"),
     });
+    if (!result.ok) console.warn("主辦方通知寄送失敗（不影響原本操作）：", result.reason);
   } catch (e) {
     console.warn("主辦方通知寄送失敗（不影響原本操作）：", e);
   }
 }
 
-function escapeHtml(str) {
-  return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-}
-
-// 寄信給會員（報名成功、確認收到匯款）。lines 是一行一行的純文字，這裡統一
-// 做 HTML escape 再用 <br> 接起來，樣板用 {{{message_html}}} 原樣輸出，
-// 會員名字、活動名稱裡就算有特殊字元也不會變成 HTML。跟 notifyAdmin 一樣
+// 寄信給會員（報名成功、確認收到匯款、匯款提醒、取消通知、行前通知）。
+// lines 是一行一行的純文字，Worker 會做 HTML escape 再用 <br> 接起來，
+// 會員名字、活動名稱裡就算有特殊字元也不會變成 HTML；主旨的特殊字元也由 Worker 處理。
 // 不會丟出錯誤、不擋住原本的操作，但會回傳 { ok, reason } 讓呼叫端（例如
 // 主辦方確認收款）可以把寄送結果顯示出來。
-// replyTo：收件人按「回覆」時要回到哪個信箱；樣板的 Reply To 設成 {{reply_to}}
-// 才會生效（沒設的話就用樣板裡固定的那個），預設是主辦方信箱。
-export async function notifyMember({ toEmail, toName, subject, lines, replyTo = CONTACT_EMAIL }) {
-  if (!EMAILJS_MEMBER_TEMPLATE_ID) {
-    console.warn("尚未設定寄給會員的 EmailJS 樣板，略過會員通知信");
-    return { ok: false, reason: "尚未設定寄給會員的信件樣板" };
-  }
+// 一般會員只能寄給自己；主辦方可以寄給任何會員（Worker 把關）。
+export async function notifyMember({ toEmail, toName, subject, lines }) {
   if (!toEmail) return { ok: false, reason: "這位會員沒有 Email" };
-  ensureInit();
-  if (!window.emailjs) {
-    console.warn("EmailJS 尚未載入，略過會員通知信");
-    return { ok: false, reason: "寄信服務（EmailJS）沒有載入，通常是瀏覽器的廣告攔截器擋住了" };
-  }
   try {
-    await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_MEMBER_TEMPLATE_ID, {
-      to_email: toEmail,
-      to_name: toName || "",
-      subject: subjectSafe(subject),
-      message_html: (lines || []).map(escapeHtml).join("<br>"),
-      reply_to: replyTo,
-    });
-    return { ok: true };
+    return await postToMailer({ kind: "member", to_email: toEmail, to_name: toName || "", subject, lines: lines || [] });
   } catch (e) {
     console.warn("會員通知信寄送失敗（不影響原本操作）：", e);
-    const detail = e?.text || e?.message || String(e);
-    return { ok: false, reason: `寄信服務回傳錯誤（${detail}），可能是廣告攔截器擋住、網路問題或 EmailJS 額度用完` };
+    return { ok: false, reason: "寄信時發生錯誤" };
+  }
+}
+
+// 「聯絡我們」留言：不需要登入，收件人固定是 CONTACT_EMAIL（Worker 端也寫死）。
+// replyTo 是留言者的 Email，主辦方收到後按回覆就會回給對方。
+export async function sendContactMessage({ subject, replyTo, lines }) {
+  try {
+    return await postToMailer({ kind: "contact", subject, reply_to: replyTo, lines: lines || [] }, { requireLogin: false });
+  } catch (e) {
+    console.warn("聯絡我們留言寄送失敗：", e);
+    return { ok: false, reason: "寄信時發生錯誤" };
   }
 }

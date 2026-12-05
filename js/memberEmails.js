@@ -1,5 +1,5 @@
 // 寄給會員的通知信內容：報名成功（含繳費期限與匯款資訊）、主辦方確認收到匯款。
-// 實際寄送走 notify.js 的 notifyMember（EmailJS），失敗不會擋住原本的操作。
+// 實際寄送走 notify.js 的 notifyMember（經寄信中繼站 Worker 用 EmailJS 寄出），失敗不會擋住原本的操作。
 import { BANK_INFO, paymentDeadlineOf, formatDeadline, PAYMENT_DEADLINE_DAYS } from "./payment.js";
 import { DISCOUNT_PERCENT } from "./discounts.js";
 import { notifyMember } from "./notify.js";

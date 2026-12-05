@@ -1,0 +1,60 @@
+const { default: worker } = await import("./mailer.js");
+const P = "lumifarm-event-checkin", ORIGIN = "https://checkin.lumifarm.org";
+const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" }, true, ["sign","verify"]);
+const other = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" }, true, ["sign","verify"]);
+const jwk = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1", alg: "RS256", use: "sig" };
+const b64u = (b) => Buffer.from(b).toString("base64url");
+async function token(claims, key = kp.privateKey, kid = "k1") {
+  const now = Math.floor(Date.now()/1000);
+  const h = b64u(JSON.stringify({ alg: "RS256", kid, typ: "JWT" }));
+  const p = b64u(JSON.stringify({ aud: P, iss: `https://securetoken.google.com/${P}`, sub: "uidMember", iat: now, exp: now+3600, auth_time: now, email: "member@gmail.com", email_verified: true, ...claims }));
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${h}.${p}`));
+  return `${h}.${p}.${b64u(sig)}`;
+}
+let sent = [];
+globalThis.fetch = async (url, init = {}) => {
+  url = String(url);
+  if (url.includes("securetoken@system")) return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "max-age=600" } });
+  if (url.includes("/documents/admins/")) return new Response("{}", { status: url.endsWith("/uidAdmin") ? 200 : 404 });
+  if (url.includes("api.emailjs.com")) { sent.push(JSON.parse(init.body)); return new Response("OK", { status: 200 }); }
+  throw new Error("unexpected fetch " + url);
+};
+const env = { EMAILJS_PRIVATE_KEY: "test-private-key" };
+async function call({ method = "POST", origin = ORIGIN, tok, body }) {
+  sent = [];
+  const headers = { "content-type": "application/json" };
+  if (origin) headers.Origin = origin;
+  if (tok) headers.Authorization = `Bearer ${tok}`;
+  const r = await worker.fetch(new Request("https://mailer.example/send", { method, headers, body: method === "POST" ? JSON.stringify(body) : undefined }), env);
+  return { status: r.status, body: await r.text().then(t => t ? JSON.parse(t) : null), sent: sent[0], acao: r.headers.get("Access-Control-Allow-Origin") };
+}
+const member = await token({});
+const admin = await token({ sub: "uidAdmin", email: "admin@gmail.com" });
+const results = [];
+const check = (name, cond, extra = "") => results.push(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? "  " + extra : ""}`);
+let r;
+r = await call({ method: "OPTIONS" }); check("OPTIONS 允許的來源 → 204 + CORS", r.status === 204 && r.acao === ORIGIN);
+r = await call({ method: "OPTIONS", origin: "https://evil.example" }); check("OPTIONS 其他來源 → 403、無 CORS", r.status === 403 && !r.acao);
+r = await call({ origin: "https://evil.example", tok: admin, body: { kind: "member", to_email: "x@y.z", lines: ["a"] } }); check("其他網站來源（即使帶主辦方憑證）→ 403", r.status === 403 && !r.sent);
+r = await call({ body: { kind: "member", to_email: "victim@gmail.com", lines: ["a"] } }); check("寄給會員：未登入 → 401", r.status === 401 && !r.sent);
+r = await call({ tok: member, body: { kind: "member", to_email: "Member@Gmail.com", subject: "報名成功", lines: ["<b>hi</b>"] } });
+check("一般會員寄給自己 → 200", r.status === 200 && r.sent?.template_params.to_email === "Member@Gmail.com");
+check("  使用 Private Key 呼叫 EmailJS", r.sent?.accessToken === "test-private-key");
+check("  內文 HTML 被跳脫", r.sent?.template_params.message_html === "&lt;b&gt;hi&lt;/b&gt;", r.sent?.template_params.message_html);
+check("  reply_to 固定為主辦方信箱", r.sent?.template_params.reply_to === "info@lumifarm.org");
+r = await call({ tok: member, body: { kind: "member", to_email: "victim@gmail.com", lines: ["請匯款到…"] } }); check("一般會員寄給別人 → 403", r.status === 403 && !r.sent);
+r = await call({ tok: await token({ email_verified: false }), body: { kind: "member", to_email: "member@gmail.com", lines: ["a"] } }); check("Email 未驗證的會員寄給自己 → 403", r.status === 403 && !r.sent);
+r = await call({ tok: admin, body: { kind: "member", to_email: "anyone@gmail.com", lines: ["行前通知"] } }); check("主辦方寄給任何會員 → 200", r.status === 200 && r.sent?.template_params.to_email === "anyone@gmail.com");
+r = await call({ tok: await token({ sub: "uidAdmin" }, other.privateKey), body: { kind: "member", to_email: "victim@gmail.com", lines: ["a"] } }); check("偽造簽章的憑證 → 401", r.status === 401 && !r.sent);
+r = await call({ tok: await token({ exp: Math.floor(Date.now()/1000) - 10 }), body: { kind: "member", to_email: "member@gmail.com", lines: ["a"] } }); check("過期憑證 → 401", r.status === 401);
+r = await call({ tok: await token({ aud: "other-project" }), body: { kind: "member", to_email: "member@gmail.com", lines: ["a"] } }); check("其他 Firebase 專案的憑證 → 401", r.status === 401);
+r = await call({ tok: await token({}, kp.privateKey, "unknown-kid"), body: { kind: "member", to_email: "member@gmail.com", lines: ["a"] } }); check("未知金鑰 ID → 401", r.status === 401);
+r = await call({ body: { kind: "contact", to_email: "victim@gmail.com", reply_to: "visitor@example.com", subject: "合作", lines: ["你好"] } });
+check("聯絡我們（未登入）→ 200，收件人強制為 info@", r.status === 200 && r.sent?.template_params.to_email === "info@lumifarm.org");
+r = await call({ body: { kind: "contact", reply_to: "not-an-email", lines: ["x"] } }); check("聯絡我們：Email 格式錯誤 → 400", r.status === 400 && !r.sent);
+r = await call({ body: { kind: "admin-notice", notice_type: "繳費通知" } }); check("通知主辦方：未登入 → 401", r.status === 401);
+r = await call({ tok: member, body: { kind: "admin-notice", notice_type: "繳費通知", event_title: "a/b", member_email: "fake@x.y" } });
+check("通知主辦方：會員 Email 以憑證為準", r.status === 200 && r.sent?.template_params.member_email === "member@gmail.com");
+check("  主旨字元轉全形", r.sent?.template_params.event_title === "a／b");
+r = await call({ tok: member, body: { kind: "whatever" } }); check("未知類型 → 400", r.status === 400);
+console.log(results.join("\n")); console.log(`\n${results.filter(x=>x.startsWith("PASS")).length}/${results.length} passed`);
