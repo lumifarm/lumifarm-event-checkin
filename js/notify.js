@@ -23,6 +23,7 @@ const ERROR_REASONS = {
   forbidden_origin: "寄信服務只接受報名系統網站的請求",
   server_not_configured: "寄信服務還沒設定完成",
   send_failed: "寄信服務（EmailJS）回傳錯誤，可能是本月額度用完",
+  bot_check_failed: "防機器人驗證沒有通過或已過期，請重新驗證後再送一次",
 };
 
 async function postToMailer(payload, { requireLogin = true } = {}) {
@@ -82,9 +83,13 @@ export async function notifyMember({ toEmail, toName, subject, lines }) {
 
 // 「聯絡我們」留言：不需要登入，收件人固定是 CONTACT_EMAIL（Worker 端也寫死）。
 // replyTo 是留言者的 Email，主辦方收到後按回覆就會回給對方。
-export async function sendContactMessage({ subject, replyTo, lines }) {
+// turnstileToken 是防機器人驗證通過後拿到的一次性驗證碼（見 js/turnstile.js）。
+export async function sendContactMessage({ subject, replyTo, lines, turnstileToken }) {
   try {
-    return await postToMailer({ kind: "contact", subject, reply_to: replyTo, lines: lines || [] }, { requireLogin: false });
+    return await postToMailer(
+      { kind: "contact", subject, reply_to: replyTo, lines: lines || [], turnstile_token: turnstileToken || "" },
+      { requireLogin: false }
+    );
   } catch (e) {
     console.warn("聯絡我們留言寄送失敗：", e);
     return { ok: false, reason: "寄信時發生錯誤" };

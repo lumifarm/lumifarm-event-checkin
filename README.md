@@ -115,7 +115,7 @@ Worker 的權限規則（`js/notify.js` 帶 Firebase 登入憑證呼叫）：
 |---|---|---|---|
 | `admin-notice` | `notifyAdmin()` | 是 | 寫死在 EmailJS 主辦方樣板裡；會員 Email 由 Worker 依登入憑證填入 |
 | `member` | `notifyMember()` | 是 | 主辦方（Firestore `admins/{uid}` 存在）可寄給任何人；一般會員只能寄給自己登入的 Email |
-| `contact` | `sendContactMessage()` | 否 | 固定 `info@lumifarm.org`（Worker 寫死，不接受前端指定） |
+| `contact` | `sendContactMessage()` | 否（但要通過防機器人驗證） | 固定 `info@lumifarm.org`（Worker 寫死，不接受前端指定） |
 
 - 內文一律由 Worker 做 HTML escape 再用 `<br>` 接起來；主旨的特殊字元也由 Worker 換成全形字。
 - 寄信失敗只回傳 `{ ok:false, reason }`，**不會**擋住原本的操作（繳費通知、取消申請都已經先寫進 Firestore）。
@@ -123,6 +123,17 @@ Worker 的權限規則（`js/notify.js` 帶 Firebase 登入憑證呼叫）：
 - 樣板設定：會員樣板 To Email `{{to_email}}`、Subject `{{subject}}`、內容 `{{{message_html}}}`、Reply To `{{reply_to}}`。
 - **更新 Worker**：改 `worker/mailer.js` 後，到 Cloudflare 後台 Workers & Pages → `lumifarm-mailer` → Edit code 貼上新版 → Deploy。Worker 網址寫在 `js/notify.js` 的 `MAILER_URL`。
 - 本機測試權限規則：見 `worker/README.md`。
+
+### 「聯絡我們」防機器人驗證（Cloudflare Turnstile）
+
+「聯絡我們」不用登入，為了避免有人狂送留言把 EmailJS 每月額度用完，加上 Cloudflare Turnstile（免費）：
+
+- 前端 `js/turnstile.js`：只有打開「聯絡我們」才載入 Cloudflare 的程式，在表單裡放一個驗證框。大部分真人自動通過，可疑的才要點一下。送出時把一次性驗證碼（`turnstile_token`）一起送給 Worker，送出後（不論成功失敗）重新驗證。
+- Worker：設定了 Secret `TURNSTILE_SECRET_KEY` 才會檢查。向 Cloudflare 確認驗證碼是真的、而且是在 `checkin.lumifarm.org` 的 `contact` 表單通過的，不然回 `403 bot_check_failed`，不寄信。
+- 網站金鑰（Site Key，公開）寫在 `js/turnstile.js` 的 `TURNSTILE_SITE_KEY`；密鑰（Secret Key）只放在 Worker 的 Secret。
+- Cloudflare 後台位置：**Turnstile → 小工具**（主機名稱 `checkin.lumifarm.org`，模式「受管理」）。
+- 驗證框載入失敗（擋廣告外掛、網路不通）時，頁面會提示改用 Email 直接寫信。
+- 原本的隱藏欄位和「同一個瀏覽器 1 分鐘只能送一次」仍然保留。
 
 ## 投保個資與投保名單
 
@@ -270,7 +281,7 @@ Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方�
   升級時下載新版、和 npm 公布的雜湊值比對後替換，並更新 `index.html` 與 `sw.js` 的檔名。
 - **Firebase SDK**：仍從 Google 的 `www.gstatic.com` 載入（固定版本 10.13.0）。
 - 改了這些檔案後，把 `sw.js` 的 `VERSION` 加一版，讓已安裝 App 的手機丟掉舊快取。
-- **內容安全政策（CSP）**：`index.html` 開頭的 `<meta http-equiv="Content-Security-Policy">` 只允許自己網站、Firebase／Google 登入（`www.gstatic.com`、`apis.google.com`、`*.googleapis.com`、`lumifarm-event-checkin.firebaseapp.com`）、Google 字型與寄信中繼站。萬一哪裡有注入漏洞，外部程式、行內程式、`onerror` 這類屬性和把資料傳到其他網站都會被瀏覽器擋下。
+- **內容安全政策（CSP）**：`index.html` 開頭的 `<meta http-equiv="Content-Security-Policy">` 只允許自己網站、Firebase／Google 登入（`www.gstatic.com`、`apis.google.com`、`*.googleapis.com`、`lumifarm-event-checkin.firebaseapp.com`）、Google 字型、寄信中繼站，以及「聯絡我們」的防機器人驗證（`challenges.cloudflare.com`，`script-src` 與 `frame-src`）。萬一哪裡有注入漏洞，外部程式、行內程式、`onerror` 這類屬性和把資料傳到其他網站都會被瀏覽器擋下。
   **新增外部服務（新的 API 網址、新的嵌入內容）時，要把網域加進對應項目**（API 加 `connect-src`、iframe 加 `frame-src`），不然會被擋，瀏覽器主控台會出現「violates the following Content Security Policy directive」。活動海報圖片允許任何 `https:` 網址。
   GitHub Pages 不能設定 HTTP 標頭，所以用 meta；meta 版不支援 `frame-ancestors`（防止被其他網站嵌入）。
 

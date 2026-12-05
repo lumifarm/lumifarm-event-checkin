@@ -1,10 +1,12 @@
 import { auth } from "../firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import { sendContactMessage, CONTACT_EMAIL } from "../notify.js";
+import { mountTurnstile } from "../turnstile.js";
 
 // 「聯絡我們」留言板：選類別、填姓名／Email／留言，送出後經寄信中繼站（Worker）寄到
 // 主辦方信箱（沿用寄給會員的通用樣板，收件人換成主辦方），不需要登入，方便
 // 想合作開課的外部單位也能留言。不另外存進資料庫。
+// 防灌信：Cloudflare Turnstile 防機器人驗證（Worker 端會再確認一次）＋隱藏欄位＋1 分鐘冷卻。
 export const CONTACT_CATEGORIES = ["報名系統的使用問題", "使用心得建議", "合作開課意願", "其他"];
 
 const MESSAGE_MAX_CHARS = 1000;
@@ -57,6 +59,7 @@ export function renderContact(container) {
         </div>
         <!-- 防機器人：真人看不到這個欄位，有填東西就當作垃圾留言 -->
         <input id="contact-website" type="text" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true" />
+        <div id="contact-turnstile" class="min-h-[65px]"></div>
         <button id="contact-submit" type="submit" class="btn-primary">送出留言</button>
         <p id="contact-result" class="hidden text-sm"></p>
       </form>
@@ -71,6 +74,29 @@ export function renderContact(container) {
   const honeypotEl = container.querySelector("#contact-website");
   const submitBtn = container.querySelector("#contact-submit");
   const resultEl = container.querySelector("#contact-result");
+  const turnstileEl = container.querySelector("#contact-turnstile");
+
+  // 寄不出去時，提供直接寫信的連結（保留對方填好的內容）
+  function showMailtoFallback(prefix, category = "", name = "", message = "") {
+    resultEl.textContent = "";
+    resultEl.className = "text-sm text-red-600";
+    resultEl.append(prefix + "請稍後再試一次，或直接寫信到 ");
+    const link = document.createElement("a");
+    const subject = category || name ? `【聯絡我們｜${category}】${name}` : "【聯絡我們】";
+    link.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+    link.className = "underline font-bold";
+    link.textContent = CONTACT_EMAIL;
+    resultEl.append(link, "。");
+  }
+
+  const bot = mountTurnstile(turnstileEl, {
+    action: "contact",
+    onLoadError: () => {
+      turnstileEl.classList.add("hidden");
+      showMailtoFallback("防機器人驗證載入失敗（可能被擋廣告外掛擋住或網路不穩），留言暫時送不出去。");
+    },
+  });
+  if (!bot) turnstileEl.classList.add("hidden");
 
   messageEl.addEventListener("input", () => {
     counterEl.textContent = `${messageEl.value.length} / ${MESSAGE_MAX_CHARS}`;
@@ -110,6 +136,11 @@ export function renderContact(container) {
       showResult(`剛剛已經送出過留言了，請 ${Math.ceil(wait / 1000)} 秒後再試`, false);
       return;
     }
+    const turnstileToken = bot ? bot.getToken() : "";
+    if (bot && !turnstileToken) {
+      showResult("請先完成上方的「確認您是人類」驗證，再送出留言", false);
+      return;
+    }
 
     submitBtn.disabled = true;
     submitBtn.textContent = "送出中...";
@@ -126,7 +157,9 @@ export function renderContact(container) {
         "【留言內容】",
         ...message.split("\n"),
       ],
+      turnstileToken,
     });
+    bot?.reset(); // 驗證碼只能用一次，不論成功失敗都重新驗證
     submitBtn.disabled = false;
     submitBtn.textContent = "送出留言";
 
@@ -137,16 +170,12 @@ export function renderContact(container) {
       showResult("✅ 已送出，謝謝你的留言！我們會盡快用 Email 回覆你。", true);
       return;
     }
-    // 寄不出去（網路問題或寄信服務額度用完）：保留填好的內容，請對方改用自己的信箱寄
-    resultEl.textContent = "";
-    resultEl.className = "text-sm text-red-600";
-    resultEl.append(`留言沒有送出（${mail.reason}）。請稍後再試一次，或直接寫信到 `);
-    const link = document.createElement("a");
-    link.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`【聯絡我們｜${category}】${name}`)}&body=${encodeURIComponent(message)}`;
-    link.className = "underline font-bold";
-    link.textContent = CONTACT_EMAIL;
-    resultEl.append(link, "。");
+    // 寄不出去（網路問題、驗證沒過或寄信服務額度用完）：保留填好的內容，請對方改用自己的信箱寄
+    showMailtoFallback(`留言沒有送出（${mail.reason}）。`, category, name, message);
   });
 
-  return () => unsubscribe();
+  return () => {
+    unsubscribe();
+    bot?.remove();
+  };
 }

@@ -12,7 +12,8 @@
 //   kind = "member"（寄給會員）：需登入
 //       主辦方（Firestore admins/{uid} 存在）→ 可寄給任何人
 //       一般會員 → 只能寄給自己登入的 Email
-//   kind = "contact"（聯絡我們）：不需登入；收件人固定是 CONTACT_EMAIL
+//   kind = "contact"（聯絡我們）：不需登入；收件人固定是 CONTACT_EMAIL；
+//       要通過 Cloudflare Turnstile 防機器人驗證（設定了 TURNSTILE_SECRET_KEY 才會檢查）
 //
 // 部署（Cloudflare 後台）：
 //   1. Workers & Pages → Create → Create Worker → 名稱 lumifarm-mailer → Deploy
@@ -20,6 +21,8 @@
 //   3. Settings → Variables and Secrets → Add → Type 選 Secret
 //      名稱 EMAILJS_PRIVATE_KEY，值是 EmailJS 後台 Account → General 的 Private Key
 //      （Private Key 只放在這裡，不要寫進任何程式碼或傳給別人）
+//   4. 同一個地方再加一個 Secret：名稱 TURNSTILE_SECRET_KEY，值是 Cloudflare 後台
+//      Turnstile 小工具的「密鑰（Secret Key）」。加了之後「聯絡我們」才會開始檢查防機器人驗證。
 // =====================================================================
 
 const ALLOWED_ORIGIN = "https://checkin.lumifarm.org";
@@ -31,6 +34,11 @@ const EMAILJS_PUBLIC_KEY = "BcWO0rGunj8MWbrKk";
 const EMAILJS_SERVICE_ID = "service_tyvivco";
 const EMAILJS_ADMIN_TEMPLATE_ID = "template_lu5fryg";
 const EMAILJS_MEMBER_TEMPLATE_ID = "template_5gxt22g";
+
+// Turnstile 驗證通過時，Cloudflare 會回報使用者是在哪個網站、哪個表單通過的，兩個都要對
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const TURNSTILE_HOSTNAME = "checkin.lumifarm.org";
+const TURNSTILE_ACTION = "contact";
 
 const MAX_LINES = 200;
 const MAX_TEXT = 5000; // 單一欄位最多字數，避免被塞超大內容
@@ -156,6 +164,26 @@ async function isAdmin(uid, idToken) {
   return res.status === 200;
 }
 
+// ---------------------------------------------------------------- Turnstile 防機器人驗證
+
+// 用 Secret Key 向 Cloudflare 確認前端送來的驗證碼是真的、沒用過、而且是在報名系統的
+// 「聯絡我們」表單通過的。每個驗證碼只能用一次，5 分鐘後失效。
+async function verifyTurnstile(secret, token, remoteIp) {
+  if (typeof token !== "string" || !token || token.length > 2048) return false;
+  const form = new FormData();
+  form.append("secret", secret);
+  form.append("response", token);
+  if (remoteIp) form.append("remoteip", remoteIp);
+  try {
+    const res = await fetch(TURNSTILE_VERIFY_URL, { method: "POST", body: form });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return data.success === true && data.hostname === TURNSTILE_HOSTNAME && data.action === TURNSTILE_ACTION;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------- EmailJS
 
 async function sendViaEmailJS(env, templateId, templateParams) {
@@ -244,6 +272,16 @@ export default {
         reply_to: CONTACT_EMAIL,
       };
     } else if (body.kind === "contact") {
+      // 還沒設定 TURNSTILE_SECRET_KEY 時先不檢查（讓前端、Worker 可以任意順序上線）；
+      // 設定後沒通過驗證就不寄
+      if (env.TURNSTILE_SECRET_KEY) {
+        const passed = await verifyTurnstile(
+          env.TURNSTILE_SECRET_KEY,
+          body.turnstile_token,
+          request.headers.get("CF-Connecting-IP")
+        );
+        if (!passed) return json({ ok: false, error: "bot_check_failed" }, 403, origin);
+      }
       const replyTo = String(body.reply_to || "").trim();
       if (!isEmail(replyTo)) return json({ ok: false, error: "bad_reply_to" }, 400, origin);
       templateId = EMAILJS_MEMBER_TEMPLATE_ID;

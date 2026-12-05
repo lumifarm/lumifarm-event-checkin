@@ -11,21 +11,30 @@ async function token(claims, key = kp.privateKey, kid = "k1") {
   const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${h}.${p}`));
   return `${h}.${p}.${b64u(sig)}`;
 }
-let sent = [];
+let sent = [], verifyCalls = [];
+// 假的 Turnstile：token "good" 通過；"wrong-host"/"wrong-action" 通過但網站或表單不對；其他都失敗
+const tsReply = { good: { success: true, hostname: "checkin.lumifarm.org", action: "contact" },
+  "wrong-host": { success: true, hostname: "evil.example", action: "contact" },
+  "wrong-action": { success: true, hostname: "checkin.lumifarm.org", action: "login" } };
 globalThis.fetch = async (url, init = {}) => {
   url = String(url);
   if (url.includes("securetoken@system")) return new Response(JSON.stringify({ keys: [jwk] }), { headers: { "cache-control": "max-age=600" } });
   if (url.includes("/documents/admins/")) return new Response("{}", { status: url.endsWith("/uidAdmin") ? 200 : 404 });
+  if (url.includes("challenges.cloudflare.com/turnstile/v0/siteverify")) {
+    const f = init.body; verifyCalls.push({ secret: f.get("secret"), response: f.get("response"), remoteip: f.get("remoteip") });
+    return new Response(JSON.stringify(tsReply[f.get("response")] || { success: false, "error-codes": ["invalid-input-response"] }));
+  }
   if (url.includes("api.emailjs.com")) { sent.push(JSON.parse(init.body)); return new Response("OK", { status: 200 }); }
   throw new Error("unexpected fetch " + url);
 };
 const env = { EMAILJS_PRIVATE_KEY: "test-private-key" };
-async function call({ method = "POST", origin = ORIGIN, tok, body }) {
-  sent = [];
+async function call({ method = "POST", origin = ORIGIN, tok, body, envOverride, ip }) {
+  sent = []; verifyCalls = [];
   const headers = { "content-type": "application/json" };
   if (origin) headers.Origin = origin;
   if (tok) headers.Authorization = `Bearer ${tok}`;
-  const r = await worker.fetch(new Request("https://mailer.example/send", { method, headers, body: method === "POST" ? JSON.stringify(body) : undefined }), env);
+  if (ip) headers["CF-Connecting-IP"] = ip;
+  const r = await worker.fetch(new Request("https://mailer.example/send", { method, headers, body: method === "POST" ? JSON.stringify(body) : undefined }), envOverride || env);
   return { status: r.status, body: await r.text().then(t => t ? JSON.parse(t) : null), sent: sent[0], acao: r.headers.get("Access-Control-Allow-Origin") };
 }
 const member = await token({});
@@ -56,5 +65,17 @@ r = await call({ body: { kind: "admin-notice", notice_type: "繳費通知" } });
 r = await call({ tok: member, body: { kind: "admin-notice", notice_type: "繳費通知", event_title: "a/b", member_email: "fake@x.y" } });
 check("通知主辦方：會員 Email 以憑證為準", r.status === 200 && r.sent?.template_params.member_email === "member@gmail.com");
 check("  主旨字元轉全形", r.sent?.template_params.event_title === "a／b");
+const envTs = { ...env, TURNSTILE_SECRET_KEY: "ts-secret" };
+const contact = (token) => ({ kind: "contact", reply_to: "visitor@example.com", subject: "合作", lines: ["你好"], ...(token === undefined ? {} : { turnstile_token: token }) });
+r = await call({ envOverride: envTs, body: contact(), ip: "203.0.113.9" }); check("Turnstile：沒帶驗證碼 → 403 bot_check_failed", r.status === 403 && r.body?.error === "bot_check_failed" && !r.sent);
+r = await call({ envOverride: envTs, body: contact("bad") }); check("Turnstile：驗證碼錯誤 → 403", r.status === 403 && !r.sent);
+r = await call({ envOverride: envTs, body: contact("wrong-host") }); check("Turnstile：在別的網站通過的驗證碼 → 403", r.status === 403 && !r.sent);
+r = await call({ envOverride: envTs, body: contact("wrong-action") }); check("Turnstile：別的表單的驗證碼 → 403", r.status === 403 && !r.sent);
+r = await call({ envOverride: envTs, body: contact({ x: 1 }) }); check("Turnstile：驗證碼不是字串 → 403（不呼叫 Cloudflare）", r.status === 403 && verifyCalls.length === 0);
+r = await call({ envOverride: envTs, body: contact("good"), ip: "203.0.113.9" });
+check("Turnstile：驗證通過 → 200 寄出", r.status === 200 && r.sent?.template_params.to_email === "info@lumifarm.org");
+check("  用 Secret Key 與使用者 IP 向 Cloudflare 驗證", verifyCalls[0]?.secret === "ts-secret" && verifyCalls[0]?.response === "good" && verifyCalls[0]?.remoteip === "203.0.113.9");
+r = await call({ body: contact() }); check("Turnstile：還沒設定 Secret 時不檢查（過渡期）", r.status === 200 && verifyCalls.length === 0);
+r = await call({ envOverride: envTs, tok: member, body: { kind: "member", to_email: "member@gmail.com", lines: ["a"] } }); check("Turnstile：只檢查聯絡我們，會員寄信不受影響", r.status === 200 && verifyCalls.length === 0);
 r = await call({ tok: member, body: { kind: "whatever" } }); check("未知類型 → 400", r.status === 400);
 console.log(results.join("\n")); console.log(`\n${results.filter(x=>x.startsWith("PASS")).length}/${results.length} passed`);

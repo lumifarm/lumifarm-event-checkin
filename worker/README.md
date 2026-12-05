@@ -9,6 +9,9 @@
 3. 第一次建立時：**Settings → Variables and Secrets → Add**，Type 選 **Secret**，
    名稱 `EMAILJS_PRIVATE_KEY`，值是 EmailJS 後台 Account → General 的 Private Key。
    Private Key 只放在這裡，不要寫進任何程式碼。
+4. 「聯絡我們」防機器人驗證：同一個地方再加一個 Secret，名稱 `TURNSTILE_SECRET_KEY`，
+   值是 Cloudflare 後台 **Turnstile** 小工具的密鑰（Secret Key）。
+   沒設定時 Worker 不檢查驗證（過渡用）；設定後沒通過驗證的留言一律不寄。
 
 ## 本機測試權限規則
 
