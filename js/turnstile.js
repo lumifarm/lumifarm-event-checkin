@@ -8,7 +8,7 @@
 
 // Cloudflare 後台 Turnstile 小工具的「網站金鑰（Site Key）」，本來就是公開的，不是秘密。
 // 留空就不顯示驗證（Worker 那邊有設定 Secret 的話，留言會送不出去）。
-export const TURNSTILE_SITE_KEY = "";
+export const TURNSTILE_SITE_KEY = "0x4AAAAAAGhPPXta19kEXTtB";
 
 const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__lumifarmTurnstileReady";
 const LOAD_TIMEOUT_MS = 15000;
