@@ -12,10 +12,12 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="光農報名" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<!-- 樣式與 QR Code 函式庫都放在自己的網站上，不從外部 CDN 載入可執行的程式（資安：避免 CDN 被入侵時波及主辦專區的個資） -->
 <link rel="stylesheet" href="css/style.css" />
+<!-- tailwind.css 放在 style.css 後面：跟原本 Play CDN 把樣式插在最後的順序一致，同權重時 Tailwind 優先 -->
+<link rel="stylesheet" href="css/tailwind.css" />
+<script src="vendor/qrcode-1.0.0.min.js"></script>
+<script src="vendor/html5-qrcode-2.3.8.min.js"></script>
 </head>
 <body class="min-h-screen">
   <nav class="site-nav text-white shadow">

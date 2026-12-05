@@ -5,9 +5,10 @@
 // 3. 自己網站的檔案一律先問伺服器有沒有新版（network-first），所以更新上線後
 //    重新打開就是新版，不會卡在舊版。
 //
-// 不攔截 Firestore／登入／EmailJS 等 API 請求，那些一律直接走網路。
+// 不攔截 Firestore／登入／寄信中繼站等 API 請求，那些一律直接走網路。
 
-const VERSION = "v1";
+// v2：Tailwind、QR Code 函式庫改放在自己網站（css/tailwind.css、vendor/），清掉舊的 CDN 快取
+const VERSION = "v2";
 const SHELL_CACHE = `shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000; // 收訊很差時最多等 4 秒，就先用手機裡存的版本
@@ -15,14 +16,17 @@ const NETWORK_TIMEOUT_MS = 4000; // 收訊很差時最多等 4 秒，就先用�
 const PRECACHE = [
   "./",
   "./index.html",
+  "./css/tailwind.css",
   "./css/style.css",
+  "./vendor/qrcode-1.0.0.min.js",
+  "./vendor/html5-qrcode-2.3.8.min.js",
   "./manifest.webmanifest",
   "./assets/logo.webp",
   "./assets/icons/icon-192.png",
 ];
 
-// 外部函式庫（Firebase SDK、Tailwind、QR Code 等）：版本固定，先用快取、背景更新
-const CDN_HOSTS = ["www.gstatic.com", "cdn.tailwindcss.com", "cdn.jsdelivr.net", "unpkg.com"];
+// 外部函式庫（只剩 Firebase SDK）：版本固定，先用快取、背景更新
+const CDN_HOSTS = ["www.gstatic.com"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

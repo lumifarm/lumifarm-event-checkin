@@ -27,7 +27,7 @@
 - **PWA（加到手機主畫面）**：`manifest.webmanifest` + `sw.js`（Service Worker）+ `js/pwa.js`。
   - 主畫面圖示在 `assets/icons/`（從 `assets/logo.webp` 裁出來的 192/512、Android 可遮罩版 maskable、iPhone 的 apple-touch-icon 180、favicon）。
   - 導覽列的「📲 安裝 App」：Android／電腦版 Chrome 直接跳出安裝視窗；iPhone 顯示「Safari 分享 → 加入主畫面」教學；LINE、Facebook 內建瀏覽器提示先改用 Safari／Chrome 開啟。已經是從主畫面打開的不會顯示。
-  - Service Worker：自己網站的檔案「先問伺服器有沒有新版」（network-first，最多等 4 秒），所以更新上線後重新打開就是新版；Firebase SDK、Tailwind、QR Code 等外部函式庫先用快取、背景更新；Firestore／登入／寄信中繼站等 API 不攔截。網站有改版但想強制所有人丟掉舊快取時，把 `sw.js` 的 `VERSION` 改成新的值。
+  - Service Worker：自己網站的檔案「先問伺服器有沒有新版」（network-first，最多等 4 秒），所以更新上線後重新打開就是新版；Firebase SDK（唯一的外部函式庫）先用快取、背景更新；Firestore／登入／寄信中繼站等 API 不攔截。網站有改版但想強制所有人丟掉舊快取時，把 `sw.js` 的 `VERSION` 改成新的值。
   - **離線票券**（`js/offlineTickets.js`）：「我的票券」每次成功載入，會把還沒結束、沒取消的票券（QR Code 需要的代碼、活動名稱／時間／地點、同行孩童）存在這支手機的 localStorage；離線或 8 秒還載入不完（活動現場收訊差）時，改顯示存下來的 QR Code，照樣可以報到。登出時清掉。
   - iPhone 從主畫面打開的 App 跟 Safari 的登入狀態是分開的，第一次打開要再登入一次。
 - **聯絡我們**：`#/contact`（導覽列「聯絡我們」），留言板有「報名系統的使用問題、使用心得建議、合作開課意願、其他」四個類別，填稱呼／Email／留言後送出，經寄信中繼站寄到主辦方信箱（`js/views/contact-view.js`）。不需要登入（已登入會自動帶入名字與 Email），方便外部單位洽詢合作；沿用寄給會員的通用樣板，只是收件人換成 `CONTACT_EMAIL`（不用多開樣板）。防濫用：隱藏的防機器人欄位、同一個瀏覽器 1 分鐘內只能送一次、留言最多 1000 字。寄不出去時會保留內容並提供直接寫信的連結。會員樣板的 Reply To 設成 `{{reply_to}}` 的話，主辦方收到留言直接按回覆就會回給留言者（其他寄給會員的信則回到主辦方信箱）。
@@ -252,6 +252,24 @@ Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方�
 
 8. **取得網頁的 Firebase 設定**
    專案設定（齒輪圖示）→ 一般 → 往下捲到「你的應用程式」→ 新增網頁應用程式（`</>` 圖示）→ 複製 `firebaseConfig` 物件 → 貼到 `js/firebase-config.js` 取代裡面的 `YOUR_...` 佔位字串。
+
+## 樣式與外部函式庫（不從 CDN 載入可執行的程式）
+
+主辦專區看得到所有會員的身分證字號，所以頁面上不載入外部 CDN 的程式：外部 CDN 一旦被入侵，惡意程式就能在主辦方的瀏覽器裡讀走個資。
+
+- **Tailwind**：不用 Play CDN（`cdn.tailwindcss.com`），改用預先產生好的 `css/tailwind.css`（Tailwind 3.4.17，跟原本 CDN 同版本）。
+  **新增或修改 HTML／JS 裡的 Tailwind class 之後，一定要重新產生**，不然新的 class 不會有樣式：
+  ```bash
+  npx -y tailwindcss@3.4.17 -c tailwind.config.js -i css/tailwind.input.css -o css/tailwind.css --minify
+  ```
+  Tailwind 會掃描 `*.html` 與 `js/**/*.js` 裡的文字找 class，所以 class 名稱要完整寫出來（例如 `"text-red-600"`），不能用字串拼（例如 `` `text-${color}-600` ``）。活動標籤的顏色是 `css/style.css` 自己定義的 `tag-*` class，不受影響。
+  `index.html` 裡 `tailwind.css` 放在 `style.css` 後面，跟原本 Play CDN 的順序一致（同權重時 Tailwind 優先）。
+- **QR Code 函式庫**：放在 `vendor/`，檔名含版本號。
+  - `vendor/qrcode-1.0.0.min.js`（npm `qrcodejs@1.0.0`）
+  - `vendor/html5-qrcode-2.3.8.min.js`（npm `html5-qrcode@2.3.8`）
+  升級時下載新版、和 npm 公布的雜湊值比對後替換，並更新 `index.html` 與 `sw.js` 的檔名。
+- **Firebase SDK**：仍從 Google 的 `www.gstatic.com` 載入（固定版本 10.13.0）。
+- 改了這些檔案後，把 `sw.js` 的 `VERSION` 加一版，讓已安裝 App 的手機丟掉舊快取。
 
 ## 本機測試
 
