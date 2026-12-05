@@ -10,7 +10,7 @@
 import { auth } from "./firebase-config.js";
 
 // Worker 的網址（在 Cloudflare 建立 Worker 後填入）
-const MAILER_URL = "__MAILER_URL__";
+const MAILER_URL = "https://lumifarm-mailer.fancy-sea-a155.workers.dev/send";
 
 // 主辦方信箱：「聯絡我們」的留言寄到這裡（Worker 端也寫死同一個信箱，不接受前端指定）
 export const CONTACT_EMAIL = "info@lumifarm.org";
