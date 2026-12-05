@@ -9,7 +9,8 @@ export function renderProfile(container) {
       <div id="profile-section" class="hidden">
         <h1 class="text-2xl font-bold text-gray-800 my-4">🪴 資料維護</h1>
         <p class="text-sm text-gray-600 mb-4">
-          活動需要幫參加者辦理保險，報名前請先填寫以下真實資料。這些資料只有你自己和主辦方看得到，之後可以隨時回來這裡修改。
+          活動需要幫參加者辦理保險，報名前請先填寫以下真實資料。這些資料只有你自己和主辦方看得到，只提供給承辦活動保險的保險公司，之後可以隨時回來這裡修改。
+          資料怎麼使用、保存多久、怎麼要求刪除，請看<a href="https://www.lumifarm.org/privacy/" target="_blank" rel="noopener" class="underline text-emerald-700">隱私權與個資保護</a>。
         </p>
         <form id="profile-form" class="card rounded-xl p-5 space-y-3">
           <div>

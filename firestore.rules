@@ -298,7 +298,8 @@ service cloud.firestore {
 
     // 活動評價：所有人可讀；本人只能新增自己的評價一次，修改/刪除交由主辦方處理
     match /reviews/{reviewId} {
-      allow read: if true;
+      // 評價只給主辦方參考，不公開：本人只能讀自己的（送出前檢查是否評過），主辦方可讀全部
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       // 評價 ID 固定是「活動ID_本人uid」，所以每人每場只能評一次（已存在就變成
       // 更新，會被擋下）；而且必須真的有報到過那場活動。
       allow create: if isSignedIn() &&

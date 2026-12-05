@@ -63,6 +63,14 @@ function showRegisterModal({ ev, question, onSubmit }) {
   kidNote.textContent =
     `活動要幫每位參加者投保，請填寫孩童的真實姓名、身分證字號、出生年月日（以活動當天年齡計算，${COMPANION_MAX_AGE} 歲以下才能代為報名，16 歲以上請用自己的帳號報名）。` +
     `每位孩童佔一個名額${price > 0 ? `，費用與成人相同（NT$${price}／人）` : ""}，最多 ${MAX_COMPANIONS} 位。`;
+  kidNote.append("孩童資料只用於投保，詳見");
+  const privacyLink = document.createElement("a");
+  privacyLink.href = "https://www.lumifarm.org/privacy/";
+  privacyLink.target = "_blank";
+  privacyLink.rel = "noopener";
+  privacyLink.className = "underline text-emerald-700";
+  privacyLink.textContent = "隱私權與個資保護";
+  kidNote.append(privacyLink, "。");
   const editorRoot = document.createElement("div");
   kidBody.append(kidNote, editorRoot);
   kidSection.appendChild(kidBody);

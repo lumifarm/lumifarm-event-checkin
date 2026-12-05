@@ -62,6 +62,7 @@ export function renderContact(container) {
         <div id="contact-turnstile" class="min-h-[65px]"></div>
         <button id="contact-submit" type="submit" class="btn-primary">送出留言</button>
         <p id="contact-result" class="hidden text-sm"></p>
+        <p class="text-xs text-gray-500">留言會直接寄到光農的信箱，只用來回覆你，不會存進資料庫。詳見<a href="https://www.lumifarm.org/privacy/" target="_blank" rel="noopener" class="underline">隱私權與個資保護</a>。</p>
       </form>
     </div>`;
 

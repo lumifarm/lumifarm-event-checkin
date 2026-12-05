@@ -308,6 +308,8 @@ npx serve .
 - 報名（`tickets` 的 create，以及取消後重新報名的 update 分支）都會用 `hasCompleteProfile()` 讀本人 `users/{uid}` 的 `realName`／`nationalId`／`birthDate`，沒填齊就擋下來，前端沒攔到的話規則這邊會是最後一關。
 - `users/{uid}.workPoints`（換工點數餘額）不在會員自己能更新的欄位清單裡，只有主辦方能改；`workPointTransactions` 只有主辦方能新增、任何人都不能修改或刪除既有紀錄，確保點數異動有完整、不可竄改的歷史軌跡。
 - 折扣券套用用 `usesValidUnusedCoupon()` 讀真正的 `discountCoupons` 文件確認 `userId` 跟 `status` 都對得上，不能只信任前端送來的 `discountApplied`；`discountCoupons` 本身只有主辦方能建立，會員只能把自己名下「未使用」的那張改成「已使用」（且只能改 `status`／`usedAt`／`usedTicketId` 這三個欄位），其餘一律只有主辦方能動。
+- 活動評價（`reviews`）不公開：本人只能讀自己的評價（送出前檢查是否評過），主辦方可讀全部；評價 ID 固定「活動ID_本人uid」，每人每場只能評一次，而且必須已報到。
+- 個資的對外說明在官網的[隱私權與個資保護](https://www.lumifarm.org/privacy/)（資料維護、孩童報名、聯絡我們、常見問題都有連結）。改變個資的蒐集或使用方式時，記得一起更新那一頁（官網 repo 的 `content/privacy.md`）。
 
 ## 可能的後續擴充（非本版本範圍）
 
