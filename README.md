@@ -1,6 +1,6 @@
 # 光農合作社群-活動報名系統
 
-會員制活動報名、繳費追蹤、現場 QR Code 報到與活動評價系統。純靜態網頁（HTML/CSS/JS），部署在 GitHub Pages，後端與資料庫使用 Firebase 免費方案（Spark plan）。
+會員制活動報名、繳費追蹤、現場 QR Code 報到與活動評價系統。純靜態網頁（HTML/CSS/JS），部署在 Cloudflare Pages，後端與資料庫使用 Firebase 免費方案（Spark plan）。
 
 ## 功能
 
@@ -250,7 +250,7 @@ Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方�
    左側選單 → Build → Authentication → 「開始使用」→ Sign-in method 分頁 → 啟用「Google」→ 設定支援電子郵件 → 儲存。
 
 3. **設定已授權網域**
-   Authentication → Settings → Authorized domains → 新增你的 GitHub Pages 網域，例如 `lumifarm.github.io`（`localhost` 預設已存在，本機測試不用額外加）。
+   Authentication → Settings → Authorized domains → 新增網站的網域（目前是 `checkin.lumifarm.org`；`localhost` 預設已存在，本機測試不用額外加）。
 
 4. **建立 Firestore Database**
    左側選單 → Build → Firestore Database → Create database → 選擇正式模式（Production mode）→ 選擇離使用者最近的區域（例如 `asia-east1`）。
@@ -284,9 +284,9 @@ Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方�
   升級時下載新版、和 npm 公布的雜湊值比對後替換，並更新 `index.html` 與 `sw.js` 的檔名。
 - **Firebase SDK**：仍從 Google 的 `www.gstatic.com` 載入（固定版本 10.13.0）。
 - 改了這些檔案後，把 `sw.js` 的 `VERSION` 加一版，讓已安裝 App 的手機丟掉舊快取。
-- **內容安全政策（CSP）**：`index.html` 開頭的 `<meta http-equiv="Content-Security-Policy">` 只允許自己網站、Firebase／Google 登入（`www.gstatic.com`、`apis.google.com`、`*.googleapis.com`、`lumifarm-event-checkin.firebaseapp.com`）、Google 字型、寄信中繼站，「聯絡我們」的防機器人驗證（`challenges.cloudflare.com`，`script-src` 與 `frame-src`），以及流量統計（`static.cloudflareinsights.com` 與 `cloudflareinsights.com`，見下方）。萬一哪裡有注入漏洞，外部程式、行內程式、`onerror` 這類屬性和把資料傳到其他網站都會被瀏覽器擋下。
+- **內容安全政策（CSP）**：`index.html` 開頭的 `<meta http-equiv="Content-Security-Policy">` 只允許自己網站、Firebase／Google 登入（`www.gstatic.com`、`apis.google.com`、`*.googleapis.com`、`lumifarm-event-checkin.firebaseapp.com`）、Google 字型、寄信中繼站，「聯絡我們」的防機器人驗證（`challenges.cloudflare.com`，`script-src` 與 `frame-src`），以及流量統計程式（`static.cloudflareinsights.com`，只在 `script-src`；統計資料送回自己網站的 `/cdn-cgi/rum`，見下方）。萬一哪裡有注入漏洞，外部程式、行內程式、`onerror` 這類屬性和把資料傳到其他網站都會被瀏覽器擋下。
   **新增外部服務（新的 API 網址、新的嵌入內容）時，要把網域加進對應項目**（API 加 `connect-src`、iframe 加 `frame-src`），不然會被擋，瀏覽器主控台會出現「violates the following Content Security Policy directive」。活動海報圖片允許任何 `https:` 網址。
-  meta 版不支援 `frame-ancestors`（防止被其他網站嵌入），所以另外放在 `_headers`（Cloudflare Pages 的回應標頭設定，GitHub Pages 會忽略）。
+  meta 版不支援 `frame-ancestors`（防止被其他網站嵌入），所以另外放在 `_headers`（Cloudflare Pages 的回應標頭設定）。
 - **流量統計**：`js/analytics.js` 載入 Cloudflare Web Analytics（不用 Cookie、只看總數）。只在一打開就是公開頁面（活動列表、活動頁、常見問題、聯絡我們）且在正式網域時才載入；主辦專區、報到、票券、個人資料不載入。`CF_ANALYTICS_TOKEN` 是公開的網站代碼，留空就不載入。改統計方式時，官網的隱私權頁要一起更新。
 
 ## 本機測試
@@ -298,11 +298,12 @@ npx serve .
 # 或使用 VS Code 的 Live Server 套件
 ```
 
-## 部署到 GitHub Pages
+## 部署（Cloudflare Pages）
 
-1. 把程式碼推到這個 repository 的 `main` 分支。
-2. GitHub 上的 Settings → Pages → Build and deployment → Source 選「Deploy from a branch」→ Branch 選 `main` / `(root)` → Save。
-3. 部署完成後網址通常會是 `https://<你的帳號>.github.io/<repo名稱>/`，記得依照上面步驟 3 把這個網域加進 Firebase 的已授權網域清單，Google 登入才會成功。
+1. 推到 `main` 分支，Cloudflare Pages 專案 `lumifarm-event-checkin` 會自動部署（不需建置，輸出目錄是根目錄），約 1 分鐘。
+2. 網域 `checkin.lumifarm.org` 在 Cloudflare 後台的 Pages 專案「自訂網域」設定。換網域時要把新網域加進 Firebase 的已授權網域清單（上面步驟 3），Google 登入才會成功；寄信中繼站（`worker/mailer.js` 的允許來源）與防機器人驗證的網域也要一起加。
+3. `_headers` 是回應標頭：禁止被嵌入、相機只給自己、`Cache-Control: no-transform`（擋掉 Cloudflare 對整個網域自動加入的流量統計，統計只由 `js/analytics.js` 在公開頁面載入）。同一個標頭不要在兩條規則重複設定，Cloudflare 會用逗號合併成無效值。
+4. Cloudflare Pages 會把 `xxx.html` 轉址到 `xxx`（例如 `index.html` → `/`），站內連結與 `sw.js` 的快取請用 `./`，不要寫 `index.html`。
 
 ## 安全性規則重點
 

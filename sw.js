@@ -10,7 +10,8 @@
 // v2：Tailwind、QR Code 函式庫改放在自己網站（css/tailwind.css、vendor/），清掉舊的 CDN 快取
 // v3：頁尾加上光農網站列（index.html、css/style.css）
 // v6：搬到 Cloudflare Pages，index.html 會被轉址到 /，首頁只快取 ./
-const VERSION = "v6";
+// v7：流量統計改回報到自己網站，CSP 拿掉 cloudflareinsights.com（index.html）
+const VERSION = "v7";
 const SHELL_CACHE = `shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000; // 收訊很差時最多等 4 秒，就先用手機裡存的版本
