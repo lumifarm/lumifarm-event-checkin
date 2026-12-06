@@ -1,0 +1,13 @@
+# Cloudflare Pages 回應標頭設定（搬到 Cloudflare Pages 後生效；GitHub Pages 會忽略這個檔）
+# 注意：同一個標頭若被兩條規則都套用，Cloudflare 會用逗號合併數值，變成無效值。
+# 報名系統存有身分證字號，所以完全禁止被任何網站嵌入（防點擊劫持）。
+# index.html 的 <meta> CSP 管「能載入什麼」，這裡的 CSP 只管 frame-ancestors（meta 版不支援）。
+# 相機只開放給自己（主辦方報到掃 QR Code 要用）。
+
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()

@@ -11,9 +11,11 @@ import { renderFaq } from "./views/faq-view.js";
 import { renderProfile } from "./views/profile-view.js";
 import { renderContact } from "./views/contact-view.js";
 import { initPwa } from "./pwa.js";
+import { initAnalytics } from "./analytics.js";
 
 initNavbar();
 initPwa();
+initAnalytics();
 
 registerRoute("/events", renderEvents);
 registerRoute("/tickets", renderTickets);

@@ -41,6 +41,18 @@ export async function renderEventDetail(container) {
       </div>`
     : "";
 
+  // 合作經濟、食農新日常工作坊這類活動，報名前先推薦玩光農的「食農新日常」遊戲。
+  // 只是一般連結：遊戲在另一個網站（game.lumifarm.org），不共用登入、也不帶任何報名資料過去。
+  const gameText = `${ev.title || ""}${ev.summary || ""}${ev.description || ""}`;
+  const showGameCard = gameText.includes("食農新日常") || (ev.tags || []).includes("coop-economy");
+  const gameCardHtml = showGameCard
+    ? `<a class="lf-game-card" href="https://game.lumifarm.org/" target="_blank" rel="noopener">
+        <span class="lf-game-card-title">🎮 活動前先玩遊戲：食農新日常</span>
+        <span class="lf-game-card-text">先用光農的網頁遊戲認識合作社，活動當天會更有感。免費、不用登入，手機就能玩。</span>
+        <span class="lf-game-card-link">開始玩 →</span>
+      </a>`
+    : "";
+
   const summaryHtml = ev.summary
     ? `<div>
         <h2 class="text-lg font-bold text-gray-800 mb-1">活動簡介</h2>
@@ -63,6 +75,7 @@ export async function renderEventDetail(container) {
       ${ev.instructor ? `<p class="text-gray-700 mb-4">👤 講師：${ev.instructor}</p>` : ""}
       ${workFormHtml ? `<div class="mb-4">${workFormHtml}</div>` : ""}
       ${courseStatusHtml(ev) ? `<div class="mb-4">${courseStatusHtml(ev)}</div>` : ""}
+      ${gameCardHtml ? `<div class="mb-4">${gameCardHtml}</div>` : ""}
       <div class="card rounded-xl p-5 md:p-7 space-y-5">
         ${summaryHtml}
         ${contentHtml}

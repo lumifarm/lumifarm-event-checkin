@@ -1,0 +1,28 @@
+// Cloudflare Web Analytics：不用 Cookie、不記錄個別訪客，只算總瀏覽量和從哪個網站連過來
+// （例如有多少人從食農新日常遊戲點進活動列表）。
+//
+// 報名系統存有身分證字號，所以刻意收得很窄：
+// - 只在「一打開就是公開頁面」（活動列表、活動頁、常見問題、聯絡我們）時才載入；
+//   一打開就是主辦專區、報到、我的票券、個人資料等頁面時完全不載入。
+// - spa 設為 false：只記錄第一次打開的那一頁，之後在站內切換畫面不再回報。
+// - 公開頁面的網址只有活動代碼，沒有個資；統計程式也不讀表單內容。
+// - 只在正式網域載入，本機測試不載入。
+//
+// TOKEN 是公開的網站代碼（會出現在網頁原始碼），不是密鑰。留空就完全不載入。
+const CF_ANALYTICS_TOKEN = "";
+
+const PUBLIC_ROUTES = ["", "/", "/events", "/event", "/faq", "/contact"];
+
+export function initAnalytics() {
+  if (!CF_ANALYTICS_TOKEN) return;
+  if (location.hostname !== "checkin.lumifarm.org") return;
+  if (location.pathname !== "/" && location.pathname !== "/index.html") return;
+  const route = location.hash.replace(/^#/, "").split("?")[0];
+  if (!PUBLIC_ROUTES.includes(route)) return;
+
+  const s = document.createElement("script");
+  s.defer = true;
+  s.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  s.dataset.cfBeacon = JSON.stringify({ token: CF_ANALYTICS_TOKEN, spa: false });
+  document.head.appendChild(s);
+}

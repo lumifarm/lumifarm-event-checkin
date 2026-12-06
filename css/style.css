@@ -242,3 +242,35 @@ h3 {
   font-weight: 700;
   color: var(--color-leaf-dark);
 }
+
+/* 活動頁「活動前先玩遊戲」卡片（合作經濟、食農新日常工作坊類活動才顯示） */
+.lf-game-card {
+  display: block;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  border: 2px solid var(--color-leaf);
+  background: #f3f8f1;
+  color: var(--color-leaf-dark);
+  text-decoration: none;
+}
+.lf-game-card:hover,
+.lf-game-card:focus-visible {
+  background: #e6f1e2;
+}
+.lf-game-card-title {
+  display: block;
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin-bottom: 0.25rem;
+}
+.lf-game-card-text {
+  display: block;
+  font-size: 0.9rem;
+  color: #4b5563;
+}
+.lf-game-card-link {
+  display: inline-block;
+  margin-top: 0.5rem;
+  font-weight: 700;
+  color: var(--color-leaf);
+}

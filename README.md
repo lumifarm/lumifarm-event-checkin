@@ -177,7 +177,7 @@ Worker 的權限規則（`js/notify.js` 帶 Firebase 登入憑證呼叫）：
 
 ## 活動海報圖片
 
-Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方案才能啟用，所以海報圖片不是直接在網站上傳檔案，而是主辦方把圖片交給 Claude，由 Claude 直接把檔案存進這個 repo 的 `assets/posters/` 資料夾（commit + push），再把產生的 GitHub Pages 網址回報給主辦方，貼到「主辦專區」新增/編輯活動表單的「活動海報圖片網址」欄位。這是**目前固定的作業流程**：主辦方之後有新的活動海報，一律直接傳圖片檔案，不用自己找地方上傳、也不要用 Google 相簿分享連結（那是網頁連結，不是圖片檔案，`<img>` 標籤打不開）。
+Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方案才能啟用，所以海報圖片不是直接在網站上傳檔案，而是主辦方把圖片交給 Claude，由 Claude 直接把檔案存進這個 repo 的 `assets/posters/` 資料夾（commit + push），再把產生的網址（`https://checkin.lumifarm.org/assets/posters/檔名`）回報給主辦方，貼到「主辦專區」新增/編輯活動表單的「活動海報圖片網址」欄位。這是**目前固定的作業流程**：主辦方之後有新的活動海報，一律直接傳圖片檔案，不用自己找地方上傳、也不要用 Google 相簿分享連結（那是網頁連結，不是圖片檔案，`<img>` 標籤打不開）。
 
 `posterUrl` 存成 `events/{eventId}.posterUrl`，就是一般字串欄位，不涉及任何額外的 Firebase 服務或安全規則，活動列表跟活動詳細頁都會顯示這張圖。
 
@@ -284,9 +284,10 @@ Firebase 現在新專案的 Cloud Storage 預設要升級 Blaze（付費）方�
   升級時下載新版、和 npm 公布的雜湊值比對後替換，並更新 `index.html` 與 `sw.js` 的檔名。
 - **Firebase SDK**：仍從 Google 的 `www.gstatic.com` 載入（固定版本 10.13.0）。
 - 改了這些檔案後，把 `sw.js` 的 `VERSION` 加一版，讓已安裝 App 的手機丟掉舊快取。
-- **內容安全政策（CSP）**：`index.html` 開頭的 `<meta http-equiv="Content-Security-Policy">` 只允許自己網站、Firebase／Google 登入（`www.gstatic.com`、`apis.google.com`、`*.googleapis.com`、`lumifarm-event-checkin.firebaseapp.com`）、Google 字型、寄信中繼站，以及「聯絡我們」的防機器人驗證（`challenges.cloudflare.com`，`script-src` 與 `frame-src`）。萬一哪裡有注入漏洞，外部程式、行內程式、`onerror` 這類屬性和把資料傳到其他網站都會被瀏覽器擋下。
+- **內容安全政策（CSP）**：`index.html` 開頭的 `<meta http-equiv="Content-Security-Policy">` 只允許自己網站、Firebase／Google 登入（`www.gstatic.com`、`apis.google.com`、`*.googleapis.com`、`lumifarm-event-checkin.firebaseapp.com`）、Google 字型、寄信中繼站，「聯絡我們」的防機器人驗證（`challenges.cloudflare.com`，`script-src` 與 `frame-src`），以及流量統計（`static.cloudflareinsights.com` 與 `cloudflareinsights.com`，見下方）。萬一哪裡有注入漏洞，外部程式、行內程式、`onerror` 這類屬性和把資料傳到其他網站都會被瀏覽器擋下。
   **新增外部服務（新的 API 網址、新的嵌入內容）時，要把網域加進對應項目**（API 加 `connect-src`、iframe 加 `frame-src`），不然會被擋，瀏覽器主控台會出現「violates the following Content Security Policy directive」。活動海報圖片允許任何 `https:` 網址。
-  GitHub Pages 不能設定 HTTP 標頭，所以用 meta；meta 版不支援 `frame-ancestors`（防止被其他網站嵌入）。
+  meta 版不支援 `frame-ancestors`（防止被其他網站嵌入），所以另外放在 `_headers`（Cloudflare Pages 的回應標頭設定，GitHub Pages 會忽略）。
+- **流量統計**：`js/analytics.js` 載入 Cloudflare Web Analytics（不用 Cookie、只看總數）。只在一打開就是公開頁面（活動列表、活動頁、常見問題、聯絡我們）且在正式網域時才載入；主辦專區、報到、票券、個人資料不載入。`CF_ANALYTICS_TOKEN` 是公開的網站代碼，留空就不載入。改統計方式時，官網的隱私權頁要一起更新。
 
 ## 本機測試
 
