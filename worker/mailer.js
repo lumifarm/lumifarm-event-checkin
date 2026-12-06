@@ -14,6 +14,11 @@
 //       一般會員 → 只能寄給自己登入的 Email
 //   kind = "contact"（聯絡我們）：不需登入；收件人固定是 CONTACT_EMAIL；
 //       要通過 Cloudflare Turnstile 防機器人驗證（設定了 TURNSTILE_SECRET_KEY 才會檢查）
+//   kind = "game-feedback"（遊戲意見回饋）：只接受遊戲網站 game.lumifarm.org 送來；不需登入；
+//       收件人固定是 CONTACT_EMAIL，主旨固定加上「【食農新日常 遊戲回饋】」；
+//       一定要通過 Turnstile（沒設定 TURNSTILE_SECRET_KEY 就一律不寄）
+//
+// 每個網站只能用自己需要的類型：報名系統不能送遊戲回饋，遊戲網站也不能寄給會員或通知主辦方。
 //
 // 部署（Cloudflare 後台）：
 //   1. Workers & Pages → Create → Create Worker → 名稱 lumifarm-mailer → Deploy
@@ -25,7 +30,11 @@
 //      Turnstile 小工具的「密鑰（Secret Key）」。加了之後「聯絡我們」才會開始檢查防機器人驗證。
 // =====================================================================
 
-const ALLOWED_ORIGIN = "https://checkin.lumifarm.org";
+// 允許呼叫的網站，以及各自能用的寄信類型
+const ALLOWED_KINDS = {
+  "https://checkin.lumifarm.org": ["admin-notice", "member", "contact"],
+  "https://game.lumifarm.org": ["game-feedback"],
+};
 const FIREBASE_PROJECT_ID = "lumifarm-event-checkin";
 const CONTACT_EMAIL = "info@lumifarm.org";
 
@@ -37,8 +46,11 @@ const EMAILJS_MEMBER_TEMPLATE_ID = "template_5gxt22g";
 
 // Turnstile 驗證通過時，Cloudflare 會回報使用者是在哪個網站、哪個表單通過的，兩個都要對
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-const TURNSTILE_HOSTNAME = "checkin.lumifarm.org";
-const TURNSTILE_ACTION = "contact";
+const TURNSTILE_EXPECT = {
+  contact: { hostname: "checkin.lumifarm.org", action: "contact" },
+  "game-feedback": { hostname: "game.lumifarm.org", action: "game-feedback" },
+};
+const GAME_FEEDBACK_SUBJECT = "【食農新日常 遊戲回饋】";
 
 const MAX_LINES = 200;
 const MAX_TEXT = 5000; // 單一欄位最多字數，避免被塞超大內容
@@ -48,10 +60,14 @@ const JWKS_URL =
 
 // ---------------------------------------------------------------- 小工具
 
+function isAllowedOrigin(origin) {
+  return Object.prototype.hasOwnProperty.call(ALLOWED_KINDS, origin);
+}
+
 function corsHeaders(origin) {
-  return origin === ALLOWED_ORIGIN
+  return isAllowedOrigin(origin)
     ? {
-        "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+        "Access-Control-Allow-Origin": origin,
         "Access-Control-Allow-Methods": "POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization",
         "Access-Control-Max-Age": "86400",
@@ -166,9 +182,9 @@ async function isAdmin(uid, idToken) {
 
 // ---------------------------------------------------------------- Turnstile 防機器人驗證
 
-// 用 Secret Key 向 Cloudflare 確認前端送來的驗證碼是真的、沒用過、而且是在報名系統的
-// 「聯絡我們」表單通過的。每個驗證碼只能用一次，5 分鐘後失效。
-async function verifyTurnstile(secret, token, remoteIp) {
+// 用 Secret Key 向 Cloudflare 確認前端送來的驗證碼是真的、沒用過、而且是在指定網站的
+// 指定表單（expect：{ hostname, action }）通過的。每個驗證碼只能用一次，5 分鐘後失效。
+async function verifyTurnstile(secret, token, remoteIp, expect) {
   if (typeof token !== "string" || !token || token.length > 2048) return false;
   const form = new FormData();
   form.append("secret", secret);
@@ -178,7 +194,7 @@ async function verifyTurnstile(secret, token, remoteIp) {
     const res = await fetch(TURNSTILE_VERIFY_URL, { method: "POST", body: form });
     if (!res.ok) return false;
     const data = await res.json();
-    return data.success === true && data.hostname === TURNSTILE_HOSTNAME && data.action === TURNSTILE_ACTION;
+    return data.success === true && data.hostname === expect.hostname && data.action === expect.action;
   } catch {
     return false;
   }
@@ -215,13 +231,13 @@ export default {
     const origin = request.headers.get("Origin") || "";
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: origin === ALLOWED_ORIGIN ? 204 : 403, headers: corsHeaders(origin) });
+      return new Response(null, { status: isAllowedOrigin(origin) ? 204 : 403, headers: corsHeaders(origin) });
     }
     if (request.method !== "POST" || new URL(request.url).pathname !== "/send") {
       return json({ ok: false, error: "not_found" }, 404, origin);
     }
-    // 瀏覽器一定會帶 Origin；不是報名系統來的一律拒絕（真正的把關還是下面的登入驗證）
-    if (origin !== ALLOWED_ORIGIN) {
+    // 瀏覽器一定會帶 Origin；不是光農網站來的一律拒絕（真正的把關還是下面的登入與防機器人驗證）
+    if (!isAllowedOrigin(origin)) {
       return json({ ok: false, error: "forbidden_origin" }, 403, origin);
     }
     if (!env.EMAILJS_PRIVATE_KEY) {
@@ -233,6 +249,9 @@ export default {
       body = await request.json();
     } catch {
       return json({ ok: false, error: "bad_json" }, 400, origin);
+    }
+    if (!body || !ALLOWED_KINDS[origin].includes(body.kind)) {
+      return json({ ok: false, error: "bad_kind" }, 400, origin);
     }
 
     // 登入憑證（contact 以外都需要）
@@ -278,7 +297,8 @@ export default {
         const passed = await verifyTurnstile(
           env.TURNSTILE_SECRET_KEY,
           body.turnstile_token,
-          request.headers.get("CF-Connecting-IP")
+          request.headers.get("CF-Connecting-IP"),
+          TURNSTILE_EXPECT.contact
         );
         if (!passed) return json({ ok: false, error: "bot_check_failed" }, 403, origin);
       }
@@ -291,6 +311,26 @@ export default {
         subject: subjectSafe(text(body.subject, 200)),
         message_html: linesToHtml(body.lines),
         reply_to: replyTo,
+      };
+    } else if (body.kind === "game-feedback") {
+      // 遊戲網站是公開的、不用登入，所以一定要通過防機器人驗證，沒設定 Secret 就不寄
+      if (!env.TURNSTILE_SECRET_KEY) return json({ ok: false, error: "server_not_configured" }, 500, origin);
+      const passed = await verifyTurnstile(
+        env.TURNSTILE_SECRET_KEY,
+        body.turnstile_token,
+        request.headers.get("CF-Connecting-IP"),
+        TURNSTILE_EXPECT["game-feedback"]
+      );
+      if (!passed) return json({ ok: false, error: "bot_check_failed" }, 403, origin);
+      // Email 是選填：有留而且格式正確，回信才寄給對方，否則回到光農自己的信箱
+      const replyTo = String(body.reply_to || "").trim();
+      templateId = EMAILJS_MEMBER_TEMPLATE_ID;
+      params = {
+        to_email: CONTACT_EMAIL, // 收件人固定，不接受前端指定
+        to_name: "光農合作社群",
+        subject: subjectSafe(GAME_FEEDBACK_SUBJECT + text(body.subject, 100)),
+        message_html: linesToHtml(body.lines),
+        reply_to: isEmail(replyTo) ? replyTo : CONTACT_EMAIL,
       };
     } else {
       return json({ ok: false, error: "bad_kind" }, 400, origin);

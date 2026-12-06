@@ -116,6 +116,9 @@ Worker 的權限規則（`js/notify.js` 帶 Firebase 登入憑證呼叫）：
 | `admin-notice` | `notifyAdmin()` | 是 | 寫死在 EmailJS 主辦方樣板裡；會員 Email 由 Worker 依登入憑證填入 |
 | `member` | `notifyMember()` | 是 | 主辦方（Firestore `admins/{uid}` 存在）可寄給任何人；一般會員只能寄給自己登入的 Email |
 | `contact` | `sendContactMessage()` | 否（但要通過防機器人驗證） | 固定 `info@lumifarm.org`（Worker 寫死，不接受前端指定） |
+| `game-feedback` | 遊戲網站 `shared/feedback.js`（`lumifarm/lumifarm-coop-game`） | 否（一定要通過防機器人驗證） | 固定 `info@lumifarm.org`，主旨加上「【食農新日常 遊戲回饋】」 |
+
+每個網站只能用自己的類型：`checkin.lumifarm.org` 只能用前三種，`game.lumifarm.org` 只能用 `game-feedback`（`worker/mailer.js` 的 `ALLOWED_KINDS`）。
 
 - 內文一律由 Worker 做 HTML escape 再用 `<br>` 接起來；主旨的特殊字元也由 Worker 換成全形字。
 - 寄信失敗只回傳 `{ ok:false, reason }`，**不會**擋住原本的操作（繳費通知、取消申請都已經先寫進 Firestore）。

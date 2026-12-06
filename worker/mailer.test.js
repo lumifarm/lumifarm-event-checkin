@@ -78,4 +78,23 @@ check("  用 Secret Key 與使用者 IP 向 Cloudflare 驗證", verifyCalls[0]?.
 r = await call({ body: contact() }); check("Turnstile：還沒設定 Secret 時不檢查（過渡期）", r.status === 200 && verifyCalls.length === 0);
 r = await call({ envOverride: envTs, tok: member, body: { kind: "member", to_email: "member@gmail.com", lines: ["a"] } }); check("Turnstile：只檢查聯絡我們，會員寄信不受影響", r.status === 200 && verifyCalls.length === 0);
 r = await call({ tok: member, body: { kind: "whatever" } }); check("未知類型 → 400", r.status === 400);
+// ---------- 遊戲意見回饋（game.lumifarm.org）
+tsReply["game-good"] = { success: true, hostname: "game.lumifarm.org", action: "game-feedback" };
+const GAME = "https://game.lumifarm.org";
+const fb = (token, extra = {}) => ({ kind: "game-feedback", subject: "初階｜小明", lines: ["評分：5 分", "<script>"], ...(token === undefined ? {} : { turnstile_token: token }), ...extra });
+r = await call({ method: "OPTIONS", origin: GAME }); check("遊戲網站 OPTIONS → 204 + CORS 回應自己的網址", r.status === 204 && r.acao === GAME);
+r = await call({ origin: GAME, envOverride: envTs, body: fb("game-good"), ip: "198.51.100.7" });
+check("遊戲回饋：驗證通過 → 200，收件人固定 info@", r.status === 200 && r.sent?.template_params.to_email === "info@lumifarm.org" && r.acao === GAME);
+check("  主旨固定加上遊戲回饋前綴", r.sent?.template_params.subject === "【食農新日常 遊戲回饋】初階｜小明", r.sent?.template_params.subject);
+check("  內文 HTML 被跳脫", r.sent?.template_params.message_html === "評分：5 分<br>&lt;script&gt;");
+check("  沒留 Email → 回信地址是光農信箱", r.sent?.template_params.reply_to === "info@lumifarm.org");
+check("  用 Secret Key 與玩家 IP 向 Cloudflare 驗證", verifyCalls[0]?.response === "game-good" && verifyCalls[0]?.remoteip === "198.51.100.7");
+r = await call({ origin: GAME, envOverride: envTs, body: fb("game-good", { reply_to: "player@example.com", to_email: "victim@gmail.com" }) });
+check("遊戲回饋：有留 Email → 回信給玩家，但收件人仍是 info@", r.status === 200 && r.sent?.template_params.reply_to === "player@example.com" && r.sent?.template_params.to_email === "info@lumifarm.org");
+r = await call({ origin: GAME, envOverride: envTs, body: fb("good") }); check("遊戲回饋：拿報名系統「聯絡我們」的驗證碼 → 403", r.status === 403 && !r.sent);
+r = await call({ origin: GAME, envOverride: envTs, body: fb() }); check("遊戲回饋：沒帶驗證碼 → 403", r.status === 403 && !r.sent);
+r = await call({ origin: GAME, body: fb("game-good") }); check("遊戲回饋：沒設定 Turnstile Secret → 一律不寄（500）", r.status === 500 && !r.sent && verifyCalls.length === 0);
+r = await call({ origin: GAME, envOverride: envTs, tok: admin, body: { kind: "member", to_email: "anyone@gmail.com", lines: ["a"] } }); check("遊戲網站不能寄給會員（即使帶主辦方憑證）→ 400", r.status === 400 && !r.sent);
+r = await call({ origin: GAME, envOverride: envTs, body: contact("good") }); check("遊戲網站不能用「聯絡我們」→ 400", r.status === 400 && !r.sent);
+r = await call({ envOverride: envTs, body: fb("game-good") }); check("報名系統不能送遊戲回饋 → 400", r.status === 400 && !r.sent);
 console.log(results.join("\n")); console.log(`\n${results.filter(x=>x.startsWith("PASS")).length}/${results.length} passed`);
