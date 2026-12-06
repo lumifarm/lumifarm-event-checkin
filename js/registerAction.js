@@ -6,14 +6,14 @@ import { sendRegistrationEmail } from "./memberEmails.js";
 import { paymentDeadlineOf, formatDeadline } from "./payment.js";
 import { MAX_COMPANIONS, COMPANION_MAX_AGE } from "./companions.js";
 import { createCompanionEditor, validateCompanions } from "./companionForm.js";
+import { escapeHtml } from "./escape.js";
 
 // 活動列表卡片跟活動詳情頁共用的「報名區塊」：依登入狀態、報名/繳費狀態、
 // 活動是否結束、是否不開課、是否額滿，顯示對應的按鈕或狀態，兩個地方邏輯一致。
 
 // 報名確認視窗：每次報名都會跳出來，
 // 1. 有些活動報名前需要先回答主辦方設定的問題（例如飲食禁忌、程度）；問題
-//    文字是主辦方自己在新增活動時填的，只有主辦方能寫這個欄位，用 innerHTML
-//    沒有風險，跟活動說明欄位一樣。
+//    文字是主辦方自己在新增活動時填的，放進畫面前一樣先跳脫（escape.js）。
 // 2. 詢問是否有 15 歲以下孩童同行：孩童沒有自己的 Google 帳號，由家長在這裡
 //    代為報名、填寫投保需要的資料，每位孩童佔一個名額、費用與成人相同。
 function showRegisterModal({ ev, question, onSubmit }) {
@@ -22,7 +22,7 @@ function showRegisterModal({ ev, question, onSubmit }) {
 
   const box = document.createElement("div");
   box.className = "card rounded-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto";
-  box.innerHTML = `<h2 class="text-lg font-bold text-gray-800 mb-1">報名「${ev.title || ""}」</h2>`;
+  box.innerHTML = `<h2 class="text-lg font-bold text-gray-800 mb-1">報名「${escapeHtml(ev.title)}」</h2>`;
 
   let textarea = null;
   if (question) {
@@ -30,7 +30,7 @@ function showRegisterModal({ ev, question, onSubmit }) {
     q.className = "mt-3";
     q.innerHTML = `
       <p class="text-sm font-bold text-gray-700 mb-1">報名前，請先回答這個問題</p>
-      <p class="text-sm text-gray-700 whitespace-pre-wrap mb-2 bg-amber-50 border border-amber-200 rounded-lg p-3">${question}</p>`;
+      <p class="text-sm text-gray-700 whitespace-pre-wrap mb-2 bg-amber-50 border border-amber-200 rounded-lg p-3">${escapeHtml(question)}</p>`;
     textarea = document.createElement("textarea");
     textarea.rows = 3;
     textarea.className = "w-full border rounded-lg p-2 text-sm";

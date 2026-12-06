@@ -9,7 +9,12 @@
 // - 只在正式網域載入，本機測試不載入。
 //
 // TOKEN 是公開的網站代碼（會出現在網頁原始碼），不是密鑰。留空就完全不載入。
-const CF_ANALYTICS_TOKEN = "";
+// 和官網、遊戲共用 Cloudflare 後台的 lumifarm.org 統計，後台可以用「網站／主機名稱」篩選。
+//
+// Cloudflare 對 lumifarm.org 整個網域開了「自動加入統計程式」，搬到 Cloudflare Pages 後
+// 會把統計程式塞進每一頁（包括主辦專區）。_headers 的 Cache-Control: no-transform 就是要
+// 擋掉自動加入，只留這支程式決定什麼時候載入。
+const CF_ANALYTICS_TOKEN = "45f609750cf54e33b8e2a731fe363ca1";
 
 const PUBLIC_ROUTES = ["", "/", "/events", "/event", "/faq", "/contact"];
 

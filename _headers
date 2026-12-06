@@ -3,6 +3,8 @@
 # 報名系統存有身分證字號，所以完全禁止被任何網站嵌入（防點擊劫持）。
 # index.html 的 <meta> CSP 管「能載入什麼」，這裡的 CSP 只管 frame-ancestors（meta 版不支援）。
 # 相機只開放給自己（主辦方報到掃 QR Code 要用）。
+# Cache-Control 的 no-transform：不讓 Cloudflare 改寫網頁（例如自動塞入流量統計程式），
+# 統計只由 js/analytics.js 在公開頁面載入。其餘數值和 Cloudflare Pages 預設相同。
 
 /*
   Strict-Transport-Security: max-age=31536000
@@ -11,3 +13,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

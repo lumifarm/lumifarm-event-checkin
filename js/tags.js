@@ -1,4 +1,5 @@
 import { db } from "./firebase-config.js";
+import { escapeHtml } from "./escape.js";
 import {
   collection,
   doc,
@@ -72,7 +73,8 @@ export function renderTagBadgesHtml(tagIds) {
 }
 
 export function tagBadgeHtml(tag) {
-  return `<span class="badge badge-tag-${tag.color || "gray"}">${tag.icon || ""} ${tag.label}</span>`;
+  const color = TAG_COLORS.includes(tag.color) ? tag.color : "gray";
+  return `<span class="badge badge-tag-${color}">${escapeHtml(tag.icon || "")} ${escapeHtml(tag.label)}</span>`;
 }
 
 // 以下只有主辦方能呼叫成功（規則：eventTags 只有 isAdmin() 能寫）。

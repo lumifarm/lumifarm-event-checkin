@@ -6,6 +6,7 @@ import { renderTagBadgesHtml, loadTags } from "../tags.js";
 import { courseStatusHtml, seatsText } from "../courseStatus.js";
 import { getMyTicketForEvent } from "../events.js";
 import { registerActionHtml, wireRegisterButtons } from "../registerAction.js";
+import { escapeHtml, safeImageUrl } from "../escape.js";
 
 function formatDate(ts) {
   if (!ts) return "時間未定";
@@ -33,7 +34,8 @@ export async function renderEventDetail(container) {
   const eventDate = ev.date?.toDate ? ev.date.toDate() : ev.date ? new Date(ev.date) : null;
   const isPast = eventDate ? eventDate < new Date() : false;
 
-  const posterHtml = ev.posterUrl ? `<img src="${ev.posterUrl}" alt="" class="w-full rounded-xl mb-4" />` : "";
+  const posterSrc = safeImageUrl(ev.posterUrl);
+  const posterHtml = posterSrc ? `<img src="${posterSrc}" alt="" class="w-full rounded-xl mb-4" />` : "";
   const isLaborExchange = (ev.tags || []).includes("labor-exchange");
   const workFormHtml = isLaborExchange
     ? `<div class="bg-lime-50 border border-lime-300 rounded-xl p-4 text-sm text-lime-800">
@@ -56,23 +58,23 @@ export async function renderEventDetail(container) {
   const summaryHtml = ev.summary
     ? `<div>
         <h2 class="text-lg font-bold text-gray-800 mb-1">活動簡介</h2>
-        <p class="text-gray-700 leading-relaxed whitespace-pre-wrap">${ev.summary}</p>
+        <p class="text-gray-700 leading-relaxed whitespace-pre-wrap">${escapeHtml(ev.summary)}</p>
       </div>`
     : "";
   const contentHtml = ev.description
     ? `<div>
         <h2 class="text-lg font-bold text-gray-800 mb-1">活動內容</h2>
-        <p class="text-gray-700 leading-relaxed whitespace-pre-wrap">${ev.description}</p>
+        <p class="text-gray-700 leading-relaxed whitespace-pre-wrap">${escapeHtml(ev.description)}</p>
       </div>`
     : "";
 
   container.innerHTML = `
     <div class="max-w-3xl mx-auto">
       ${posterHtml}
-      <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">${ev.title || ""}</h1>
+      <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">${escapeHtml(ev.title)}</h1>
       ${ev.tags && ev.tags.length > 0 ? `<div class="flex flex-wrap gap-2 mb-2">${renderTagBadgesHtml(ev.tags)}</div>` : ""}
-      <p class="text-gray-500 ${ev.instructor ? "mb-1" : "mb-4"}">${formatDate(ev.date)} · ${ev.location || ""}</p>
-      ${ev.instructor ? `<p class="text-gray-700 mb-4">👤 講師：${ev.instructor}</p>` : ""}
+      <p class="text-gray-500 ${ev.instructor ? "mb-1" : "mb-4"}">${formatDate(ev.date)} · ${escapeHtml(ev.location)}</p>
+      ${ev.instructor ? `<p class="text-gray-700 mb-4">👤 講師：${escapeHtml(ev.instructor)}</p>` : ""}
       ${workFormHtml ? `<div class="mb-4">${workFormHtml}</div>` : ""}
       ${courseStatusHtml(ev) ? `<div class="mb-4">${courseStatusHtml(ev)}</div>` : ""}
       ${gameCardHtml ? `<div class="mb-4">${gameCardHtml}</div>` : ""}

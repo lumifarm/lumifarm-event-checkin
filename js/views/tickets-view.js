@@ -106,7 +106,7 @@ function showCancelModal({ eventTitle, daysLeft, refundPercent, onConfirm }) {
   box.className = "card rounded-xl max-w-md w-full p-6";
   box.innerHTML = `
     <h2 class="text-lg font-bold text-gray-800 mb-2">活動取消須知</h2>
-    <p class="text-sm text-gray-700 mb-2">活動：${eventTitle}</p>
+    <p class="text-sm text-gray-700 mb-2">活動：${escapeHtml(eventTitle || "")}</p>
     <pre class="text-xs text-gray-600 whitespace-pre-wrap bg-gray-50 rounded-lg p-3 mb-3">${CANCELLATION_POLICY_LINES.join("\n")}</pre>
     <p class="text-sm font-bold text-gray-800 mb-2">
       ${
@@ -326,9 +326,9 @@ export function renderTickets(container) {
       return `
       <div class="card rounded-xl p-5 opacity-75">
         <h3 class="font-bold text-gray-800">${
-          t.event ? `<a href="#/event?id=${t.eventId}" class="hover:underline">${t.event.title || ""}</a>` : "活動已刪除"
+          t.event ? `<a href="#/event?id=${encodeURIComponent(t.eventId)}" class="hover:underline">${escapeHtml(t.event.title || "")}</a>` : "活動已刪除"
         }</h3>
-        <p class="text-sm text-gray-500">${formatDate(t.event?.date)} · ${t.event?.location || ""}</p>
+        <p class="text-sm text-gray-500">${formatDate(t.event?.date)} · ${escapeHtml(t.event?.location || "")}</p>
         <div class="flex flex-wrap gap-2 mt-2">
           <span class="badge badge-red">${t.cancelledBy === "admin" ? "已由主辦單位取消" : "已取消"}</span>
         </div>
@@ -371,9 +371,9 @@ export function renderTickets(container) {
         <div id="qr-${t.id}" class="shrink-0"></div>
         <div class="flex-1 w-full">
           <h3 class="font-bold text-gray-800">${
-            t.event ? `<a href="#/event?id=${t.eventId}" class="hover:underline">${t.event.title || ""}</a>` : "活動已刪除"
+            t.event ? `<a href="#/event?id=${encodeURIComponent(t.eventId)}" class="hover:underline">${escapeHtml(t.event.title || "")}</a>` : "活動已刪除"
           }</h3>
-          <p class="text-sm text-gray-500">${formatDate(t.event?.date)} · ${t.event?.location || ""}</p>
+          <p class="text-sm text-gray-500">${formatDate(t.event?.date)} · ${escapeHtml(t.event?.location || "")}</p>
           <div class="flex flex-wrap gap-2 mt-2">
             <span class="badge ${pay.cls}">${pay.text}</span>
             <span class="badge ${t.isCheckedIn ? "badge-blue" : "badge-gray"}">
@@ -386,7 +386,7 @@ export function renderTickets(container) {
           ${workFormHtml}
           ${
             t.registrationAnswer
-              ? `<p class="text-xs text-gray-500 mt-2">你的報名回覆：${t.registrationAnswer}</p>`
+              ? `<p class="text-xs text-gray-500 mt-2">你的報名回覆：${escapeHtml(t.registrationAnswer)}</p>`
               : ""
           }
           ${cancelPending || isPast ? "" : paymentSectionHtml(t)}

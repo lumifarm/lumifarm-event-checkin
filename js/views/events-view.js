@@ -6,6 +6,7 @@ import { getMyProfile, isProfileComplete } from "../profile.js";
 import { getMyCoupons } from "../discounts.js";
 import { courseStatusHtml, seatsText } from "../courseStatus.js";
 import { registerActionHtml, wireRegisterButtons } from "../registerAction.js";
+import { escapeHtml, safeImageUrl } from "../escape.js";
 
 function formatDate(ts) {
   if (!ts) return "時間未定";
@@ -59,21 +60,22 @@ export function renderEvents(container) {
   let activeTag = null;
 
   function eventCardHtml(ev, ticket, user, isPast) {
-    const detailHref = `#/event?id=${ev.id}`;
-    const posterHtml = ev.posterUrl
-      ? `<a href="${detailHref}"><img src="${ev.posterUrl}" alt="" class="w-full h-56 md:h-72 object-cover rounded-lg" /></a>`
+    const detailHref = `#/event?id=${encodeURIComponent(ev.id)}`;
+    const posterSrc = safeImageUrl(ev.posterUrl);
+    const posterHtml = posterSrc
+      ? `<a href="${detailHref}"><img src="${posterSrc}" alt="" class="w-full h-56 md:h-72 object-cover rounded-lg" /></a>`
       : "";
 
     return `
       <div class="card rounded-2xl p-6 md:p-8 flex flex-col gap-4 ${isPast ? "opacity-75" : ""}">
         ${posterHtml}
         <h3 class="text-xl md:text-2xl font-bold text-gray-800">
-          <a href="${detailHref}" class="hover:underline hover:text-emerald-800">${ev.title || ""}</a>
+          <a href="${detailHref}" class="hover:underline hover:text-emerald-800">${escapeHtml(ev.title)}</a>
         </h3>
         ${ev.tags && ev.tags.length > 0 ? `<div class="flex flex-wrap gap-2">${renderTagBadgesHtml(ev.tags)}</div>` : ""}
-        <p class="text-sm md:text-base text-gray-500">${formatDate(ev.date)} · ${ev.location || ""}</p>
-        ${ev.instructor ? `<p class="text-sm md:text-base text-gray-700">👤 講師：${ev.instructor}</p>` : ""}
-        <p class="text-sm md:text-base text-gray-600 leading-relaxed">${eventSummary(ev)}</p>
+        <p class="text-sm md:text-base text-gray-500">${formatDate(ev.date)} · ${escapeHtml(ev.location)}</p>
+        ${ev.instructor ? `<p class="text-sm md:text-base text-gray-700">👤 講師：${escapeHtml(ev.instructor)}</p>` : ""}
+        <p class="text-sm md:text-base text-gray-600 leading-relaxed">${escapeHtml(eventSummary(ev))}</p>
         <a href="${detailHref}" class="self-start text-sm md:text-base font-bold text-emerald-700 hover:text-emerald-900 underline underline-offset-4">
           📖 查看完整活動內容 →
         </a>
