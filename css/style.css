@@ -200,3 +200,45 @@ h3 {
     scroll-margin-top: 11rem;
   }
 }
+
+/* 光農網站列（頁尾最下方）：官網、活動報名、遊戲三個網站一致。
+   不用 Tailwind class，免得要重新產生 css/tailwind.css */
+.lf-network {
+  max-width: 48rem;
+  margin: 2rem auto 0;
+  padding: 1rem 1rem 1.75rem;
+  border-top: 1px solid var(--color-bark-light);
+  text-align: center;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+.lf-network-title {
+  margin: 0 0 0.4rem;
+  font-weight: 700;
+  color: var(--color-leaf-dark);
+}
+.lf-network ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0;
+}
+.lf-network li + li::before {
+  content: "・";
+  color: var(--color-soil);
+  opacity: 0.4;
+}
+.lf-network a {
+  color: var(--color-leaf);
+  text-decoration: none;
+}
+.lf-network a:hover {
+  text-decoration: underline;
+}
+.lf-network a[aria-current="page"] {
+  font-weight: 700;
+  color: var(--color-leaf-dark);
+}

@@ -8,7 +8,8 @@
 // 不攔截 Firestore／登入／寄信中繼站等 API 請求，那些一律直接走網路。
 
 // v2：Tailwind、QR Code 函式庫改放在自己網站（css/tailwind.css、vendor/），清掉舊的 CDN 快取
-const VERSION = "v2";
+// v3：頁尾加上光農網站列（index.html、css/style.css）
+const VERSION = "v3";
 const SHELL_CACHE = `shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000; // 收訊很差時最多等 4 秒，就先用手機裡存的版本

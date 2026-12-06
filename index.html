@@ -58,6 +58,22 @@
 
   <main id="app" class="p-4"></main>
 
+  <!-- 光農網站列：官網、活動報名、遊戲三個網站的頁尾都有同一排連結（順序、文字都一樣）。
+       另外兩份在 lumifarm/lumifarm.org 的 layouts/partials/extend-footer.html 與
+       lumifarm/lumifarm-coop-game 的 shared/suite.js，改這裡要一起改。
+       這份把「活動報名」標成目前所在的網站；「聯絡我們」用報名系統自己的留言板。 -->
+  <nav class="lf-network" aria-label="光農合作社群的網站">
+    <p class="lf-network-title">🌱 光農合作社群的網站</p>
+    <ul>
+      <li><a href="https://www.lumifarm.org/">官網</a></li>
+      <li><a href="#/events" aria-current="page">活動報名</a></li>
+      <li><a href="https://game.lumifarm.org/">食農新日常遊戲</a></li>
+      <li><a href="https://lumifarm.substack.com/">光農電子報</a></li>
+      <li><a href="https://www.lumifarm.org/privacy/">隱私權與個資保護</a></li>
+      <li><a href="#/contact">聯絡我們</a></li>
+    </ul>
+  </nav>
+
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
