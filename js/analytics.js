@@ -28,8 +28,8 @@ export function initAnalytics() {
   const s = document.createElement("script");
   s.defer = true;
   s.src = "https://static.cloudflareinsights.com/beacon.min.js";
-  // r: 1 = 回報到自己網站的 /cdn-cgi/rum（Cloudflare 代管的網域才收得到），
-  // 不加的話會送到 cloudflareinsights.com，被 Cloudflare 以 CORS 拒收。
-  s.dataset.cfBeacon = JSON.stringify({ token: CF_ANALYTICS_TOKEN, r: 1, spa: false });
+  // 設定照抄 Cloudflare 自動加入時用的（含 version）：beacon.min.js 看到 version 才會回報到
+  // 自己網站的 /cdn-cgi/rum；沒有 version 會送到 cloudflareinsights.com，被 Cloudflare 以 CORS 拒收。
+  s.dataset.cfBeacon = JSON.stringify({ version: "2024.11.0", token: CF_ANALYTICS_TOKEN, r: 1, spa: false });
   document.head.appendChild(s);
 }
