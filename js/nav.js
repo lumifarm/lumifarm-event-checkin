@@ -1,4 +1,11 @@
-import { loginWithGoogle, logout, watchAuthState } from "./auth.js";
+import {
+  loginWithGoogle,
+  logout,
+  watchAuthState,
+  detectInAppBrowser,
+  lineExternalBrowserUrl,
+  loginErrorMessage,
+} from "./auth.js";
 import { isCurrentUserAdmin } from "./checkin.js";
 import { clearOfflineTickets } from "./offlineTickets.js";
 
@@ -53,10 +60,34 @@ export function initNavbar() {
   userMenu?.querySelectorAll("a, button").forEach((el) => el.addEventListener("click", closeUserMenu));
 
   loginBtn?.addEventListener("click", async () => {
+    // App 內建瀏覽器（LINE、Facebook、Instagram…）不能用 Google 登入，先引導改用手機瀏覽器
+    const inApp = detectInAppBrowser();
+    if (inApp === "LINE") {
+      if (confirm("你正在 LINE 裡開啟報名系統，Google 不允許在 LINE 裡登入。\n\n按「確定」改用手機的瀏覽器開啟，再按一次「使用 Google 登入」。")) {
+        location.href = lineExternalBrowserUrl();
+      }
+      return;
+    }
+    if (inApp) {
+      alert(
+        `你正在 ${inApp} 裡開啟報名系統，Google 不允許在這裡登入。\n\n` +
+          "請點畫面右上角（或右下角）的「⋯」選單，選「在瀏覽器中開啟」（或「用 Safari／Chrome 開啟」），再按「使用 Google 登入」。"
+      );
+      return;
+    }
+
+    const label = loginBtn.textContent;
+    loginBtn.disabled = true;
+    loginBtn.textContent = "登入中…";
     try {
       await loginWithGoogle();
     } catch (e) {
-      alert("登入失敗：" + e.message);
+      console.warn("Google 登入失敗：", e?.code, e);
+      const msg = loginErrorMessage(e);
+      if (msg) alert(msg);
+    } finally {
+      loginBtn.disabled = false;
+      loginBtn.textContent = label;
     }
   });
 
