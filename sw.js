@@ -9,14 +9,14 @@
 
 // v2：Tailwind、QR Code 函式庫改放在自己網站（css/tailwind.css、vendor/），清掉舊的 CDN 快取
 // v3：頁尾加上光農網站列（index.html、css/style.css）
-const VERSION = "v5";
+// v6：搬到 Cloudflare Pages，index.html 會被轉址到 /，首頁只快取 ./
+const VERSION = "v6";
 const SHELL_CACHE = `shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000; // 收訊很差時最多等 4 秒，就先用手機裡存的版本
 
 const PRECACHE = [
   "./",
-  "./index.html",
   "./css/tailwind.css",
   "./css/style.css",
   "./vendor/qrcode-1.0.0.min.js",
@@ -75,7 +75,7 @@ async function networkFirst(request) {
       return cached;
     }
     if (request.mode === "navigate") {
-      const shell = await cache.match("./index.html");
+      const shell = await cache.match("./");
       if (shell) return shell;
     }
     return network; // 沒有快取就只能等網路的結果（或錯誤）
