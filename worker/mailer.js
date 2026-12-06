@@ -17,6 +17,9 @@
 //   kind = "game-feedback"（遊戲意見回饋）：只接受遊戲網站 game.lumifarm.org 送來；不需登入；
 //       收件人固定是 CONTACT_EMAIL，主旨固定加上「【食農新日常 遊戲回饋】」；
 //       一定要通過 Turnstile（沒設定 TURNSTILE_SECRET_KEY 就一律不寄）
+//   kind = "preorder"（光農小舖預購）：只接受官網 www.lumifarm.org 送來；不需登入；
+//       收件人固定是 CONTACT_EMAIL，主旨固定加上「【光農小舖 預購】」；買家 Email 必填（回信確認訂單用）；
+//       一定要通過 Turnstile（沒設定 TURNSTILE_SECRET_KEY 就一律不寄）
 //
 // 每個網站只能用自己需要的類型：報名系統不能送遊戲回饋，遊戲網站也不能寄給會員或通知主辦方。
 //
@@ -34,6 +37,7 @@
 const ALLOWED_KINDS = {
   "https://checkin.lumifarm.org": ["admin-notice", "member", "contact"],
   "https://game.lumifarm.org": ["game-feedback"],
+  "https://www.lumifarm.org": ["preorder"],
 };
 const FIREBASE_PROJECT_ID = "lumifarm-event-checkin";
 const CONTACT_EMAIL = "info@lumifarm.org";
@@ -49,8 +53,10 @@ const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/sit
 const TURNSTILE_EXPECT = {
   contact: { hostname: "checkin.lumifarm.org", action: "contact" },
   "game-feedback": { hostname: "game.lumifarm.org", action: "game-feedback" },
+  preorder: { hostname: "www.lumifarm.org", action: "preorder" },
 };
 const GAME_FEEDBACK_SUBJECT = "【食農新日常 遊戲回饋】";
+const PREORDER_SUBJECT = "【光農小舖 預購】";
 
 const MAX_LINES = 200;
 const MAX_TEXT = 5000; // 單一欄位最多字數，避免被塞超大內容
@@ -331,6 +337,27 @@ export default {
         subject: subjectSafe(GAME_FEEDBACK_SUBJECT + text(body.subject, 100)),
         message_html: linesToHtml(body.lines),
         reply_to: isEmail(replyTo) ? replyTo : CONTACT_EMAIL,
+      };
+    } else if (body.kind === "preorder") {
+      // 官網是公開的、不用登入，所以一定要通過防機器人驗證，沒設定 Secret 就不寄
+      if (!env.TURNSTILE_SECRET_KEY) return json({ ok: false, error: "server_not_configured" }, 500, origin);
+      const passed = await verifyTurnstile(
+        env.TURNSTILE_SECRET_KEY,
+        body.turnstile_token,
+        request.headers.get("CF-Connecting-IP"),
+        TURNSTILE_EXPECT.preorder
+      );
+      if (!passed) return json({ ok: false, error: "bot_check_failed" }, 403, origin);
+      // 要回信確認訂單，所以 Email 必填
+      const replyTo = String(body.reply_to || "").trim();
+      if (!isEmail(replyTo)) return json({ ok: false, error: "bad_reply_to" }, 400, origin);
+      templateId = EMAILJS_MEMBER_TEMPLATE_ID;
+      params = {
+        to_email: CONTACT_EMAIL, // 收件人固定，不接受前端指定
+        to_name: "光農合作社群",
+        subject: subjectSafe(PREORDER_SUBJECT + text(body.subject, 100)),
+        message_html: linesToHtml(body.lines),
+        reply_to: replyTo,
       };
     } else {
       return json({ ok: false, error: "bad_kind" }, 400, origin);

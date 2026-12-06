@@ -97,4 +97,22 @@ r = await call({ origin: GAME, body: fb("game-good") }); check("遊戲回饋：�
 r = await call({ origin: GAME, envOverride: envTs, tok: admin, body: { kind: "member", to_email: "anyone@gmail.com", lines: ["a"] } }); check("遊戲網站不能寄給會員（即使帶主辦方憑證）→ 400", r.status === 400 && !r.sent);
 r = await call({ origin: GAME, envOverride: envTs, body: contact("good") }); check("遊戲網站不能用「聯絡我們」→ 400", r.status === 400 && !r.sent);
 r = await call({ envOverride: envTs, body: fb("game-good") }); check("報名系統不能送遊戲回饋 → 400", r.status === 400 && !r.sent);
+// ---------- 光農小舖預購（www.lumifarm.org）
+tsReply["shop-good"] = { success: true, hostname: "www.lumifarm.org", action: "preorder" };
+const SHOP = "https://www.lumifarm.org";
+const po = (token, extra = {}) => ({ kind: "preorder", subject: "小明｜3 項", reply_to: "buyer@example.com", lines: ["香蘭布丁 × 3", "<img src=x>"], ...(token === undefined ? {} : { turnstile_token: token }), ...extra });
+r = await call({ method: "OPTIONS", origin: SHOP }); check("官網 OPTIONS → 204 + CORS 回應自己的網址", r.status === 204 && r.acao === SHOP);
+r = await call({ origin: SHOP, envOverride: envTs, body: po("shop-good", { to_email: "victim@gmail.com" }) });
+check("預購：驗證通過 → 200，收件人固定 info@", r.status === 200 && r.sent?.template_params.to_email === "info@lumifarm.org" && r.acao === SHOP);
+check("  主旨固定加上預購前綴", r.sent?.template_params.subject === "【光農小舖 預購】小明｜3 項", r.sent?.template_params.subject);
+check("  內文 HTML 被跳脫", r.sent?.template_params.message_html === "香蘭布丁 × 3<br>&lt;img src=x&gt;");
+check("  回信地址是買家", r.sent?.template_params.reply_to === "buyer@example.com");
+r = await call({ origin: SHOP, envOverride: envTs, body: po("shop-good", { reply_to: "" }) }); check("預購：沒留 Email → 400", r.status === 400 && !r.sent);
+r = await call({ origin: SHOP, envOverride: envTs, body: po("game-good") }); check("預購：拿遊戲回饋的驗證碼 → 403", r.status === 403 && !r.sent);
+r = await call({ origin: SHOP, envOverride: envTs, body: po() }); check("預購：沒帶驗證碼 → 403", r.status === 403 && !r.sent);
+r = await call({ origin: SHOP, body: po("shop-good") }); check("預購：沒設定 Turnstile Secret → 一律不寄（500）", r.status === 500 && !r.sent);
+r = await call({ origin: SHOP, envOverride: envTs, body: contact("good") }); check("官網不能用「聯絡我們」→ 400", r.status === 400 && !r.sent);
+r = await call({ origin: SHOP, envOverride: envTs, tok: admin, body: { kind: "member", to_email: "anyone@gmail.com", lines: ["a"] } }); check("官網不能寄給會員（即使帶主辦方憑證）→ 400", r.status === 400 && !r.sent);
+r = await call({ origin: GAME, envOverride: envTs, body: po("shop-good") }); check("遊戲網站不能送預購 → 400", r.status === 400 && !r.sent);
+r = await call({ origin: "https://lumifarm.org", envOverride: envTs, body: po("shop-good") }); check("沒有 www 的網址不在允許清單 → 403", r.status === 403 && !r.sent);
 console.log(results.join("\n")); console.log(`\n${results.filter(x=>x.startsWith("PASS")).length}/${results.length} passed`);
