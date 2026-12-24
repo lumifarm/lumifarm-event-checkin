@@ -7,7 +7,7 @@ export const PRIVACY_NOTICE_TITLE = "個人資料蒐集、處理及利用告知"
 export const PRIVACY_PAGE_URL = "https://www.lumifarm.org/privacy/";
 
 const SECTIONS = [
-  ["一、誰在蒐集你的資料", ["光農合作社群（Luminous Farmer’s Network）。有任何個資問題，請寫信到 info@lumifarm.org。"]],
+  ["一、誰在蒐集你的資料", ["光農合作社群（Luminous Farmers’ Network）。有任何個資問題，請寫信到 info@lumifarm.org。"]],
   [
     "二、蒐集哪些資料、用在哪裡",
     [
