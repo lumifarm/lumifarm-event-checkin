@@ -8,6 +8,7 @@
 - **活動瀏覽與報名**：首頁列出所有活動，登入後可直接報名，系統會檢查名額上限並記錄繳費狀態（未繳費／已繳費）。
 - **我的票券 + QR Code**：報名成功後在「我的票券」頁面看到專屬 QR Code（內含 Ticket ID 與安全驗證碼）。
 - **現場報到掃描**：主辦方在「報到管理」頁面按「開啟相機開始掃描」才會啟動鏡頭（不是一進頁面就自動要求相機權限），用手機鏡頭掃描參加者的 QR Code，系統驗證後自動把該筆票券標記為已報到；掃描結果會用大字體、大圖示、有色框線顯示成功／失敗，方便在現場一眼看清楚。
+- **據點整批報名**：據點交回名冊後，主辦方在「主辦專區」的「據點名冊」匯入，長輩不用帳號、Email 或 QR Code，當天在「報到管理」點姓名報到（見下方「據點名冊」）。
 - **主辦專區**：活動新增/編輯/刪除（含貼上海報圖片網址）、核對匯款、審核取消申請、強制取消單一會員報名、會員總覽、行前通知都在這一頁。
 - **活動詳細頁**：活動列表跟我的票券的活動名稱都是連結，點進去可以看到該活動的完整說明、海報、地點、費用與名額。
 - **行前通知**：主辦方在「主辦專區」選一個活動、輸入通知內容，系統會列出目前有效報名者（不含已取消）的人數，按「產生郵件內容」會先在頁面上顯示可編輯的主旨與內文，確認沒問題後按「開啟 Gmail 並發送」會在新分頁開啟 Gmail 網頁版寫信視窗（用目前登入的 Gmail 帳號），收件人用密件副本帶入所有報名者，真正送出還是要在 Gmail 裡按一次送出。
@@ -57,6 +58,9 @@ js/firebase-config.js     Firebase 初始化設定（需要換成你自己的專
 js/auth.js                Google 登入/登出、自動建立會員資料
 js/nav.js                 共用導覽列邏輯（只在 app.js 執行一次）
 js/events.js              活動列表、報名邏輯（Firestore transaction）
+js/groupRoster.js         據點名冊：匯入、移除、姓名報到、清除個資
+js/rosterParser.js        據點名冊的解析與欄位檢查（貼上文字或試算表內容）
+js/xlsxReader.js          在瀏覽器裡讀取 .xlsx 的文字內容（不用外部函式庫）
 js/tickets.js             我的票券、QR Code 產生、出席率計算
 js/checkin.js             報到掃描驗證與更新邏輯
 js/payment.js             匯款資訊、繳費通知、主辦方確認收款
@@ -88,6 +92,7 @@ firestore.rules           Firestore 安全性規則
 | `eventTags/{tagId}` | label（標籤名稱）, icon（emoji）, color（`js/tags.js` 的 `TAG_COLORS` 之一，對應 `css/style.css` 的 `.badge-tag-*`）, order（排序用數字）。所有人可讀，只有主辦方能寫。 |
 | `workPointTransactions/{txId}` | userId, points（number，正數＝發放、負數＝兌換扣點）, reason（string，說明文字）, eventId（可省略）, createdAt, createdBy（登記的主辦方 uid） |
 | `discountCoupons/{couponId}` | userId, discountPercent（number，目前固定 5，代表 95 折）, status ("unused"/"used"), createdAt, createdBy（核發的主辦方 uid）, usedAt（可省略）, usedTicketId（可省略，用在哪張票券上） |
+| `groupParticipants/{id}` | 據點名冊匯入的人，一人一份：eventId, siteName, contactName, contactPhone, name, role（長輩／志工／據點人員）, nationalId, birthDate, meal, avoidFoods, emergencyName, emergencyPhone, photoConsent (bool), order, isCheckedIn (bool), checkedInAt, createdAt, createdBy。清除個資後只剩 eventId, siteName, role, isCheckedIn, personalDataRemovedAt。只有主辦方能讀寫 |
 | `admins/{uid}` | 只要文件存在即代表該使用者是主辦方（可放任意欄位，例如 `{ addedAt: ... }`） |
 
 ## 繳費流程
@@ -103,7 +108,7 @@ firestore.rules           Firestore 安全性規則
 **繳費期限與已繳費人數**：
 - 報名後 3 天內（算到第 3 天 23:59，活動更早開始就以活動開始時間為準）要完成匯款（`js/payment.js` 的 `PAYMENT_DEADLINE_DAYS`、`paymentDeadlineOf`）。期限會顯示在報名成功的提示、確認信和「我的票券」；超過期限不會自動取消（沒有後端可以定時執行），而是在「主辦專區 → 報名名單／強制取消」用紅色標出「逾期未繳費」，由主辦方決定要不要強制取消、釋出名額。
 - 活動文件有兩個人數：`currentCount` 是目前有效報名（含還沒繳費的，用來判斷名額上限，避免超賣）；`paidCount` 是已完成繳費的人數，**最低開課人數以 `paidCount` 判斷**（`js/courseStatus.js`），活動列表／活動頁會同時顯示「已繳費 X 人 · 已報名 Y/上限」。
-- `paidCount` 在主辦方「確認已收款」時 +1、免費活動報名時 +1、已繳費的票被取消時 -1。主辦專區每次開啟都會依所有票券重新校正一次兩個人數（`syncEventCounts`），舊活動第一次開啟主辦專區時會自動補上 `paidCount`。
+- `paidCount` 在主辦方「確認已收款」時 +1、免費活動報名時 +1、已繳費的票被取消時 -1。主辦專區每次開啟都會依所有票券與據點名冊重新校正一次兩個人數（`syncEventCounts`），舊活動第一次開啟主辦專區時會自動補上 `paidCount`。
 
 免費活動（`price` 是 0）例外：報名當下票券直接建立成 `paid`，不用走匯款通知這一段。Firestore 規則會用 `get()` 讀真正的活動價格做確認，不是只信任前端送來的資料，所以沒辦法對付費活動謊報自己免費/已繳費。
 
@@ -172,6 +177,19 @@ Firebase 後台需要：Authentication → 登入方式啟用「電子郵件／�
 - **會員總覽多一個欄位**：「會員總覽」表格新增「投保資料」欄，用 ✓/✗ 表示該會員是否已經填齊三個欄位，不會直接顯示身分證字號本身，避免在日常瀏覽時不必要地曝光敏感個資。
 
 ⚠️ 身分證字號、出生年月日都是高度敏感個資，「投保名單」產生的內容只在需要投保時使用，用完（複製給保險公司、或下載存檔辦完保險）之後盡快清掉瀏覽器裡的內容，不要不必要地截圖、外流或長期留存在其他地方。
+
+## 據點名冊（整批報名）
+
+給沒有帳號的長輩用：據點先收齊名冊和紙本個資同意書，主辦方再匯入。據點窗口不進系統。
+
+- **只有免費、還沒結束的活動能匯入**。每人佔一個名額，匯入時人數會同時算進 `currentCount` 和 `paidCount`；超過名額時整批不匯入。
+- **兩種匯入方式**：選擇 `.xlsx` 檔，或從 Excel 複製「名冊」分頁後貼上。有設開啟密碼的檔案瀏覽器讀不了，要用貼上的方式。檔案只在主辦方的瀏覽器裡解析，不會上傳。
+- **檢查**：欄位名稱要跟名冊範本一致（`js/rosterParser.js` 的 `COLUMNS`）。必填、身分證字號／居留證號的檢查碼、民國生日、電話、同意書「已簽」都通過才會匯入；有問題的人列出原因，補好後重新匯入同一份名冊即可，已經匯入過的人會略過。
+- **重複**：文件 ID 由活動與證號算出，同一人同一場只會有一份；已經用會員帳號報名的人也會略過。反過來，先匯入名冊、之後又自己用帳號報名的人系統不會擋，投保名單會出現兩次，要由主辦方移除其中一筆。
+- **現場報到**：「報到管理」下方選活動、點姓名。畫面不顯示證號與生日，會提醒不同意拍照的人；按錯可以取消報到。據點名冊的人不計入會員出席次數、折扣券與換工點數。
+- **投保名單**會把據點名冊的人接在會員後面，備註寫「據點名冊：○○」。**行前通知**寄不到他們，畫面會列出據點窗口的聯絡方式。
+- **清除個資**：活動結束、保險和核銷都辦完後，在「據點名冊」按「清除這場活動的名冊個資」，只留下據點、身分和有沒有出席。還有個資時不能刪除活動。
+- **上線順序**：先在 Firebase Console 發布新的 `firestore.rules`，再上線程式。規則沒更新時名冊無法使用，投保名單會警告「不含據點長輩」。
 
 ## 換工點數
 
@@ -337,6 +355,7 @@ npx serve .
 - `users/{uid}.workPoints`（換工點數餘額）不在會員自己能更新的欄位清單裡，只有主辦方能改；`workPointTransactions` 只有主辦方能新增、任何人都不能修改或刪除既有紀錄，確保點數異動有完整、不可竄改的歷史軌跡。
 - 折扣券套用用 `usesValidUnusedCoupon()` 讀真正的 `discountCoupons` 文件確認 `userId` 跟 `status` 都對得上，不能只信任前端送來的 `discountApplied`；`discountCoupons` 本身只有主辦方能建立，會員只能把自己名下「未使用」的那張改成「已使用」（且只能改 `status`／`usedAt`／`usedTicketId` 這三個欄位），其餘一律只有主辦方能動。
 - 活動評價（`reviews`）不公開：本人只能讀自己的評價（送出前檢查是否評過），主辦方可讀全部；評價 ID 固定「活動ID_本人uid」，每人每場只能評一次，而且必須已報到。
+- 據點名冊（`groupParticipants`）有身分證字號與緊急聯絡人，讀寫都只限 `admins` 名單內的帳號。
 - 個資的對外說明在官網的[隱私權與個資保護](https://www.lumifarm.org/privacy/)（資料維護、孩童報名、聯絡我們、常見問題都有連結）。改變個資的蒐集或使用方式時，記得一起更新那一頁（官網 repo 的 `content/privacy.md`）。
 
 ## 可能的後續擴充（非本版本範圍）

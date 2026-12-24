@@ -306,6 +306,11 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // 據點名冊（主辦方匯入）：有身分證字號與緊急聯絡人，只有主辦方能讀寫
+    match /groupParticipants/{participantId} {
+      allow read, write: if isAdmin();
+    }
+
     // 行前通知草稿：每個活動一份（文件 ID = 活動 ID），只有主辦方能讀寫
     match /preEventNotices/{eventId} {
       allow read, write: if isAdmin();

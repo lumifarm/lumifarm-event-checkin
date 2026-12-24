@@ -61,6 +61,8 @@ import {
 import { companionsOf, seatsOf, ticketAmount, MAX_COMPANIONS } from "../companions.js";
 import { showCompanionsModal } from "../companionForm.js";
 import { notifyMember } from "../notify.js";
+import { listGroupParticipants, groupRosterErrorText } from "../groupRoster.js";
+import { GROUP_ROSTER_SECTION_HTML, initGroupRosterSection } from "./group-roster-section.js";
 
 const SUMMARY_MAX_CHARS = 200;
 const DESCRIPTION_MAX_CHARS = 500;
@@ -82,7 +84,7 @@ function toDatetimeLocalValue(date) {
 // 進而讀走所有會員的身分證字號。新版 Chrome 的 <select> 也會解析 <img> 等標籤，
 // 所以放在 <option> 裡一樣危險。活動名稱雖然只有主辦方能寫，也一併用這個函式。
 // options：[{ value, label }]
-function setSelectOptions(selectEl, options) {
+export function setSelectOptions(selectEl, options) {
   selectEl.replaceChildren(
     ...options.map(({ value, label }) => {
       const opt = document.createElement("option");
@@ -185,6 +187,7 @@ export function renderAdmin(container) {
           <button type="button" class="admin-nav-link text-xs border rounded-full px-3 py-1 bg-white hover:bg-amber-100 transition" data-target="payments-section">待確認繳費</button>
           <button type="button" class="admin-nav-link text-xs border rounded-full px-3 py-1 bg-white hover:bg-amber-100 transition" data-target="cancellations-section">取消申請</button>
           <button type="button" class="admin-nav-link text-xs border rounded-full px-3 py-1 bg-white hover:bg-amber-100 transition" data-target="roster-section">報名名單／強制取消</button>
+          <button type="button" class="admin-nav-link text-xs border rounded-full px-3 py-1 bg-white hover:bg-amber-100 transition" data-target="group-roster-section">據點名冊</button>
           <button type="button" class="admin-nav-link text-xs border rounded-full px-3 py-1 bg-white hover:bg-amber-100 transition" data-target="users-section">會員總覽</button>
           <button type="button" class="admin-nav-link text-xs border rounded-full px-3 py-1 bg-white hover:bg-amber-100 transition" data-target="notice-section">行前通知</button>
           <button type="button" class="admin-nav-link text-xs border rounded-full px-3 py-1 bg-white hover:bg-amber-100 transition" data-target="insurance-section">投保名單</button>
@@ -365,6 +368,8 @@ export function renderAdmin(container) {
             <div id="roster-list" class="space-y-3"></div>
           </div>
         </section>
+
+        ${GROUP_ROSTER_SECTION_HTML}
 
         <section id="users-section">
           <h2 class="text-lg font-bold text-gray-800 mb-3">會員總覽</h2>
@@ -1003,6 +1008,11 @@ export function renderAdmin(container) {
     noticeRecipientCount.textContent = "計算收件人數中...";
     noticeEmails = await listActiveParticipantEmails(eventId);
     noticeRecipientCount.textContent = `此活動目前有 ${noticeEmails.length} 位報名者（不含已取消）`;
+    // 據點名冊的人沒有 Email，收不到通知信，要請主辦方另外聯絡據點窗口
+    const people = await listGroupParticipants(eventId).catch(() => []);
+    if (!people.length || noticeEventSelect.value !== eventId) return;
+    const contacts = [...new Set(people.map((p) => [p.siteName, p.contactName, p.contactPhone].filter(Boolean).join(" ")))];
+    noticeRecipientCount.textContent += `。另外據點名冊有 ${people.length} 人沒有 Email，請直接聯絡據點：${contacts.join("、")}`;
   }
 
   // 選到的活動如果有存過草稿，直接帶出主旨與內文
@@ -1533,6 +1543,9 @@ export function renderAdmin(container) {
         `目前有效報名：${people} 人${kidsTotal ? `（含同行孩童 ${kidsTotal} 位）` : ""}${ev.maxCap ? `／名額 ${ev.maxCap}` : ""}` +
         (Number(ev.price) > 0 ? `　已完成繳費：${paid} 人` : "") +
         (overdue ? `　逾期未繳費：${overdue} 人` : "");
+      const groupPeople = await listGroupParticipants(ev.id).catch(() => []);
+      if (rosterEventSelect.value !== ev.id) return;
+      if (groupPeople.length) rosterSummaryEl.textContent += `　另有據點名冊 ${groupPeople.length} 人（也佔名額，請到「據點名冊」查看）`;
       if (tickets.length === 0) {
         const empty = document.createElement("p");
         empty.className = "text-gray-500 text-sm";
@@ -1578,8 +1591,16 @@ export function renderAdmin(container) {
     insuranceGenerateBtn.disabled = true;
     insuranceGenerateBtn.textContent = "產生中...";
     try {
-      const rows = await listActiveParticipantsForInsurance(ev.id);
-      if (rows.length === 0) {
+      let rows;
+      let groupError = "";
+      try {
+        rows = await listActiveParticipantsForInsurance(ev.id);
+      } catch (e) {
+        // 名冊讀不到時還是列出會員，但一定要講清楚少了誰，不能讓長輩漏保
+        rows = await listActiveParticipantsForInsurance(ev.id, { includeGroups: false });
+        groupError = `⚠️ 據點名冊讀取失敗，下面的名單「不含」據點長輩：${groupRosterErrorText(e)}`;
+      }
+      if (rows.length === 0 && !groupError) {
         insuranceOutput.classList.add("hidden");
         insuranceMissingNote.classList.remove("hidden");
         insuranceMissingNote.textContent = "這個活動目前沒有任何有效報名者（可能都取消了）。";
@@ -1600,7 +1621,10 @@ export function renderAdmin(container) {
       insuranceOutput.value = [header, ...lines].join("\n");
       insuranceOutput.classList.remove("hidden");
 
-      if (missing.length > 0) {
+      if (groupError) {
+        insuranceMissingNote.classList.remove("hidden");
+        insuranceMissingNote.textContent = groupError;
+      } else if (missing.length > 0) {
         insuranceMissingNote.classList.remove("hidden");
         insuranceMissingNote.textContent = `有 ${missing.length} 位報名者尚未在「資料維護」補齊真實資料，名單裡標示為「尚未填寫」，需要另外提醒他們補資料。`;
       } else {
@@ -2036,6 +2060,15 @@ export function renderAdmin(container) {
 
   resetTagForm();
 
+  const groupRoster = initGroupRosterSection(container, {
+    setSelectOptions,
+    formatDate,
+    onChanged: () => {
+      renderEventList();
+      renderRoster();
+    },
+  });
+
   const unsubscribe = onAuthStateChanged(auth, async (user) => {
     if (!user) {
       adminGate.textContent = "請先登入。";
@@ -2071,6 +2104,7 @@ export function renderAdmin(container) {
     renderPendingPayments();
     renderPendingCancellations();
     populateRosterEventSelect();
+    groupRoster.refresh();
     renderUsersOverview();
     populateNoticeEventSelect();
     populateInsuranceEventSelect();

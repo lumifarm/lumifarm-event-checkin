@@ -1,6 +1,7 @@
 import { auth } from "../firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import { isCurrentUserAdmin, processScannedTicket } from "../checkin.js";
+import { GROUP_CHECKIN_HTML, initGroupCheckin } from "./group-checkin-section.js";
 
 export function renderCheckin(container) {
   container.innerHTML = `
@@ -14,6 +15,7 @@ export function renderCheckin(container) {
           <button id="stop-camera-btn" class="text-sm text-gray-500 underline mt-2">關閉相機</button>
         </div>
         <div id="scan-result" class="mt-4"></div>
+        ${GROUP_CHECKIN_HTML}
       </div>
     </div>`;
 
@@ -26,6 +28,7 @@ export function renderCheckin(container) {
 
   let html5QrCode;
   let isProcessing = false;
+  const groupCheckin = initGroupCheckin(container);
 
   // 使用 textContent 而非 innerHTML：userName 來自參加者自己的 Google 顯示名稱，
   // 屬於不可信任的使用者輸入，若用 innerHTML 拼接會讓惡意使用者能在主辦方（admin）
@@ -123,6 +126,7 @@ export function renderCheckin(container) {
 
     adminGate.classList.add("hidden");
     scannerSection.classList.remove("hidden");
+    groupCheckin.start();
   });
 
   // 離開這個畫面時一定要關閉相機，不然切到別的路由後鏡頭指示燈還亮著、

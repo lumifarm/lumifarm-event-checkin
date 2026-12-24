@@ -16,6 +16,7 @@ import {
   increment,
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { getCourseStatus } from "./courseStatus.js";
+import { listGroupParticipants, countGroupParticipantsByEvent, deleteGroupRecordsOfEvent, hasPersonalData } from "./groupRoster.js";
 import { companionsOf, seatsOf, MAX_COMPANIONS, validateCompanion, normalizeCompanion } from "./companions.js";
 
 // 取消政策的退款比例：活動開始前 >=7 天全額（會另外扣轉帳手續費）、
@@ -53,7 +54,8 @@ export async function listActiveParticipantEmails(eventId) {
 // 真實姓名、身分證字號、出生年月日，供主辦方辦理活動保險。舊票券（這個
 // 功能上線前就報名的）可能還沒補資料，一樣列出來但欄位是空的，讓主辦方
 // 知道要提醒對方去「資料維護」補齊，而不是直接漏掉這個人。
-export async function listActiveParticipantsForInsurance(eventId) {
+// 據點名冊的人接在後面；includeGroups: false 只列會員（匯入名冊時比對有沒有重複報名）。
+export async function listActiveParticipantsForInsurance(eventId, { includeGroups = true } = {}) {
   const q = query(collection(db, "tickets"), where("eventId", "==", eventId));
   const snap = await getDocs(q);
   const tickets = snap.docs.map((d) => d.data()).filter((t) => !t.isCancelled);
@@ -82,7 +84,17 @@ export async function listActiveParticipantsForInsurance(eventId) {
       return [parent, ...kids];
     })
   );
-  return groups.flat();
+  if (!includeGroups) return groups.flat();
+
+  const fromSites = (await listGroupParticipants(eventId)).filter(hasPersonalData).map((p) => ({
+    name: p.name,
+    email: "",
+    realName: p.name,
+    nationalId: p.nationalId,
+    birthDate: p.birthDate,
+    note: `據點名冊：${p.siteName}`,
+  }));
+  return [...groups.flat(), ...fromSites];
 }
 
 // 給主辦專區「報名問題回覆」用：某活動目前還算數的報名者（排除已取消）
@@ -159,6 +171,7 @@ export async function updateEvent(eventId, data) {
 }
 
 export async function deleteEvent(eventId) {
+  await deleteGroupRecordsOfEvent(eventId); // 據點名冊還有個資就會丟出錯誤，不刪活動
   await deleteDoc(doc(db, "events", eventId));
 }
 
@@ -360,9 +373,14 @@ export async function cancelRegistrationDirectly(ticketId) {
 // 主辦專區每次開啟時跑一次：依照所有票券重新計算每個活動的有效報名人數與
 // 已繳費人數，跟活動文件上記錄的不一樣就更正。paidCount 是後來才加的欄位，
 // 舊活動靠這裡補上；平常各種操作都會即時增減，這裡只是保險。
+// 據點名冊的人也佔名額，要一起算；讀不到名冊時整個放棄，不能用少算的人數去覆蓋。
 export async function syncEventCounts() {
-  const [eventsSnap, ticketsSnap] = await Promise.all([getDocs(collection(db, "events")), getDocs(collection(db, "tickets"))]);
-  const counts = {};
+  const [eventsSnap, ticketsSnap, groupCounts] = await Promise.all([
+    getDocs(collection(db, "events")),
+    getDocs(collection(db, "tickets")),
+    countGroupParticipantsByEvent(),
+  ]);
+  const counts = Object.fromEntries(Object.entries(groupCounts).map(([id, n]) => [id, { current: n, paid: n }]));
   ticketsSnap.docs.forEach((d) => {
     const t = d.data();
     if (t.isCancelled) return;
