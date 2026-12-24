@@ -36,7 +36,7 @@ function showGuideModal(title, steps) {
   });
   const note = document.createElement("p");
   note.className = "text-xs text-gray-500";
-  note.textContent = "加到主畫面後，從光農的圖示打開就像 App 一樣全螢幕；第一次打開請重新用 Google 登入一次。";
+  note.textContent = "加到主畫面後，從光農的圖示打開就像 App 一樣全螢幕；第一次打開請重新登入一次。";
   const close = document.createElement("button");
   close.type = "button";
   close.className = "btn-primary text-sm w-full";

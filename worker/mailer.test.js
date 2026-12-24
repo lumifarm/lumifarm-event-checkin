@@ -62,6 +62,7 @@ r = await call({ body: { kind: "contact", to_email: "victim@gmail.com", reply_to
 check("聯絡我們（未登入）→ 200，收件人強制為 info@", r.status === 200 && r.sent?.template_params.to_email === "info@lumifarm.org");
 r = await call({ body: { kind: "contact", reply_to: "not-an-email", lines: ["x"] } }); check("聯絡我們：Email 格式錯誤 → 400", r.status === 400 && !r.sent);
 r = await call({ body: { kind: "admin-notice", notice_type: "繳費通知" } }); check("通知主辦方：未登入 → 401", r.status === 401);
+r = await call({ tok: await token({ email_verified: false }), body: { kind: "admin-notice", notice_type: "繳費通知" } }); check("通知主辦方：Email 未驗證 → 403", r.status === 403 && !r.sent);
 r = await call({ tok: member, body: { kind: "admin-notice", notice_type: "繳費通知", event_title: "a/b", member_email: "fake@x.y" } });
 check("通知主辦方：會員 Email 以憑證為準", r.status === 200 && r.sent?.template_params.member_email === "member@gmail.com");
 check("  主旨字元轉全形", r.sent?.template_params.event_title === "a／b");

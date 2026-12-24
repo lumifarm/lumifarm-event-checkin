@@ -151,7 +151,7 @@ function showCancelModal({ eventTitle, daysLeft, refundPercent, onConfirm }) {
 export function renderTickets(container) {
   container.innerHTML = `
     <div class="max-w-3xl mx-auto">
-      <p id="login-prompt" class="hidden text-center text-gray-500 py-16">請先使用 Google 登入以查看你的個人中心與票券。</p>
+      <p id="login-prompt" class="hidden text-center text-gray-500 py-16">請先登入以查看你的個人中心與票券。</p>
       <section id="profile-section" class="hidden mb-8"></section>
       <div id="offline-banner" class="hidden mb-4"></div>
       <h2 class="text-xl font-bold text-gray-800 mb-3">🎫 我的票券</h2>

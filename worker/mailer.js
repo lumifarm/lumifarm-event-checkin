@@ -8,7 +8,7 @@
 //   報名系統要寄信時帶著 Firebase 登入憑證來問，由這裡決定能不能寄、能寄給誰。
 //
 // 權限規則：
-//   kind = "admin-notice"（通知主辦方）：需登入；收件人寫死在 EmailJS 樣板裡
+//   kind = "admin-notice"（通知主辦方）：需登入且信箱驗證過；收件人寫死在 EmailJS 樣板裡
 //   kind = "member"（寄給會員）：需登入
 //       主辦方（Firestore admins/{uid} 存在）→ 可寄給任何人
 //       一般會員 → 只能寄給自己登入的 Email
@@ -268,6 +268,8 @@ export default {
 
     if (body.kind === "admin-notice") {
       if (!user) return json({ ok: false, error: "login_required" }, 401, origin);
+      // 開放 Email 註冊後，任何信箱都能建立帳號；沒驗證過的不能寄，避免被拿來灌信、用光額度
+      if (!user.emailVerified) return json({ ok: false, error: "email_not_verified" }, 403, origin);
       templateId = EMAILJS_ADMIN_TEMPLATE_ID;
       params = {
         notice_type: subjectSafe(text(body.notice_type, 100)),

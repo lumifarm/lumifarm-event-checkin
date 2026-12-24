@@ -1,12 +1,7 @@
-import {
-  loginWithGoogle,
-  logout,
-  watchAuthState,
-  detectInAppBrowser,
-  lineExternalBrowserUrl,
-  loginErrorMessage,
-} from "./auth.js";
+import { logout, watchAuthState } from "./auth.js";
+import { openAuthModal, askConsent } from "./authModal.js";
 import { isCurrentUserAdmin } from "./checkin.js";
+import { renderRoute } from "./router.js";
 import { clearOfflineTickets } from "./offlineTickets.js";
 
 // 每個頁面都呼叫這個函式來初始化共用的登入/登出導覽列
@@ -59,36 +54,9 @@ export function initNavbar() {
 
   userMenu?.querySelectorAll("a, button").forEach((el) => el.addEventListener("click", closeUserMenu));
 
-  loginBtn?.addEventListener("click", async () => {
-    // App 內建瀏覽器（LINE、Facebook、Instagram…）不能用 Google 登入，先引導改用手機瀏覽器
-    const inApp = detectInAppBrowser();
-    if (inApp === "LINE") {
-      if (confirm("你正在 LINE 裡開啟報名系統，Google 不允許在 LINE 裡登入。\n\n按「確定」改用手機的瀏覽器開啟，再按一次「使用 Google 登入」。")) {
-        location.href = lineExternalBrowserUrl();
-      }
-      return;
-    }
-    if (inApp) {
-      alert(
-        `你正在 ${inApp} 裡開啟報名系統，Google 不允許在這裡登入。\n\n` +
-          "請點畫面右上角（或右下角）的「⋯」選單，選「在瀏覽器中開啟」（或「用 Safari／Chrome 開啟」），再按「使用 Google 登入」。"
-      );
-      return;
-    }
-
-    const label = loginBtn.textContent;
-    loginBtn.disabled = true;
-    loginBtn.textContent = "登入中…";
-    try {
-      await loginWithGoogle();
-    } catch (e) {
-      console.warn("Google 登入失敗：", e?.code, e);
-      const msg = loginErrorMessage(e);
-      if (msg) alert(msg);
-    } finally {
-      loginBtn.disabled = false;
-      loginBtn.textContent = label;
-    }
+  loginBtn?.addEventListener("click", () => {
+    closeMobileMenu();
+    openAuthModal();
   });
 
   // 登出時把存在這支手機的離線票券一起清掉（共用裝置時不會留給下一個人）
@@ -98,12 +66,18 @@ export function initNavbar() {
   });
 
   watchAuthState(
-    async (user) => {
+    async (user, { isNewMember }) => {
+      // 會員資料剛建立好：目前的頁面是在那之前畫的，重畫一次才會是最新的狀態
+      if (isNewMember) renderRoute();
       loginBtn?.classList.add("hidden");
       userInfo?.classList.remove("hidden");
       userInfo?.classList.add("flex");
       if (userName) userName.textContent = user.displayName || user.email || "";
-      if (userPhoto) userPhoto.src = user.photoURL || "";
+      if (userPhoto) {
+        // Email 註冊的帳號沒有大頭貼，用光農圖示代替（手機版只看得到這個圖）
+        userPhoto.src = user.photoURL || "assets/icons/icon-192.png";
+        userPhoto.alt = "帳號選單";
+      }
 
       // 「報到管理」「主辦專區」只給主辦方帳號看：一般會員或還沒登入的
       // 訪客看到這兩個連結只會覺得莫名其妙，而且會誤以為自己也能操作。
@@ -117,6 +91,7 @@ export function initNavbar() {
       userInfo?.classList.remove("flex");
       checkinLink?.classList.add("hidden");
       adminLink?.classList.add("hidden");
-    }
+    },
+    askConsent
   );
 }

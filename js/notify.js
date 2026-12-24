@@ -17,6 +17,7 @@ export const CONTACT_EMAIL = "info@lumifarm.org";
 
 const ERROR_REASONS = {
   login_required: "需要先登入才能寄信",
+  email_not_verified: "信箱還沒驗證，不能寄信",
   recipient_not_allowed: "沒有權限寄信給這個收件人",
   bad_recipient: "收件人信箱格式不正確",
   bad_reply_to: "Email 格式不正確",

@@ -12,6 +12,20 @@ service cloud.firestore {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    // 信箱確定是本人的：Google 登入，或 Email 註冊後點過驗證信。
+    // 沒驗證過的帳號（可能是拿別人的信箱註冊的）不能建立會員資料，也就不能報名。
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+        (request.auth.token.get('email_verified', false) == true ||
+          request.auth.token.firebase.sign_in_provider == 'google.com');
+    }
+    // 個資告知的同意紀錄：時間一定是伺服器當下的時間，不能自己填
+    function recordsConsentNow() {
+      return request.resource.data.get('privacyConsentAt', null) == request.time &&
+        request.resource.data.get('privacyConsentVersion', null) is string &&
+        request.resource.data.privacyConsentVersion.size() > 0 &&
+        request.resource.data.privacyConsentVersion.size() <= 20;
+    }
     function ticketOwnedByCaller() {
       return isSignedIn() && resource.data.userId == request.auth.uid;
     }
@@ -124,10 +138,14 @@ service cloud.firestore {
     // 會員個資：只能看/改自己的，主辦方可讀取所有人、並可更新報到相關欄位
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
-      // 建立：只能寫 js/auth.js ensureUserDoc 會寫的欄位，次數一律從 0 開始，
+      // 建立：只能寫 js/auth.js createUserDoc 會寫的欄位，次數一律從 0 開始，
       // 不能自己填換工點數、出席次數等（以前建立時不限欄位）。
+      // 信箱要驗證過，而且一定要有同意個資告知的紀錄。
       allow create: if isOwner(userId) &&
-        request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'photoURL', 'totalEvents', 'attendedEvents', 'createdAt']) &&
+        hasVerifiedEmail() &&
+        recordsConsentNow() &&
+        request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'photoURL', 'totalEvents', 'attendedEvents', 'createdAt',
+          'privacyConsentAt', 'privacyConsentVersion']) &&
         request.resource.data.get('uid', userId) == userId &&
         request.resource.data.get('totalEvents', 0) == 0 &&
         request.resource.data.get('attendedEvents', 0) == 0 &&
@@ -137,7 +155,10 @@ service cloud.firestore {
       allow update: if
         (isOwner(userId) &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['totalEvents', 'realName', 'nationalId', 'birthDate', 'cancelledEvents']) &&
+            .hasOnly(['totalEvents', 'realName', 'nationalId', 'birthDate', 'cancelledEvents',
+              'privacyConsentAt', 'privacyConsentVersion']) &&
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['privacyConsentAt', 'privacyConsentVersion']) ||
+            recordsConsentNow()) &&
           // 只有這次有改到的投保欄位才檢查格式，舊資料不影響報名、取消
           (!('realName' in request.resource.data.diff(resource.data).affectedKeys()) ||
             (request.resource.data.realName is string && request.resource.data.realName.size() <= 50)) &&
