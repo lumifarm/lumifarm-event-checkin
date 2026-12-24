@@ -84,7 +84,7 @@ export function initPwa() {
       showGuideModal("請先用瀏覽器開啟", [
         "點右上角（或右下角）的「⋯」選單",
         isIos() ? "選擇「用 Safari 開啟」" : "選擇「用預設瀏覽器開啟」或「用 Chrome 開啟」",
-        "開啟後再按一次導覽列的「📲 安裝 App」",
+        "開啟後再按一次導覽列「說明與聯絡」裡的「📲 安裝 App」",
       ]);
       return;
     }

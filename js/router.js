@@ -41,6 +41,10 @@ export async function renderRoute() {
     a.classList.toggle("underline", active);
     a.classList.toggle("font-bold", active);
   });
+  // 目前頁面收在下拉選單裡時，標題也標出來，才知道自己在哪一組
+  document.querySelectorAll(".nav-group").forEach((g) => {
+    g.classList.toggle("nav-group-current", Boolean(g.querySelector(`[data-route="${CSS.escape(path)}"]`)));
+  });
 
   window.scrollTo(0, 0);
 }

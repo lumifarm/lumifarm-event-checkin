@@ -14,7 +14,8 @@
 // v8：登入視窗改版（index.html 登入按鈕、css/tailwind.css）
 // v9：放大字級、手機版選單與報名按鈕（index.html、css/）
 // v10：據點名冊匯入與姓名報到（css/tailwind.css）
-const VERSION = "v10";
+// v11：導覽列改成下拉選單（index.html、css/style.css）
+const VERSION = "v11";
 const SHELL_CACHE = `shell-${VERSION}`;
 const CDN_CACHE = `cdn-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000; // 收訊很差時最多等 4 秒，就先用手機裡存的版本

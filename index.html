@@ -26,8 +26,8 @@
     <div class="px-4 py-3 flex flex-wrap items-center justify-between sm:flex-nowrap">
       <a href="#/events" class="nav-brand font-bold text-lg flex items-center gap-2">
         <img src="assets/logo.webp" alt="光農合作社群 logo" class="w-9 h-9 rounded-full border-2 border-amber-200/70 shadow" />
-        <span class="sm:hidden">光農活動報名</span>
-        <span class="hidden sm:inline">🌱 光農合作社群-活動報名系統</span>
+        <span class="whitespace-nowrap lg:hidden">光農活動報名</span>
+        <span class="hidden whitespace-nowrap lg:inline">🌱 光農合作社群-活動報名系統</span>
       </a>
       <button id="nav-toggle" type="button" class="nav-toggle sm:hidden" aria-controls="nav-links" aria-expanded="false">
         <span aria-hidden="true">&#9776;</span> 選單
@@ -35,13 +35,23 @@
       <div id="nav-links" class="nav-links hidden flex-col items-stretch gap-1 mt-3 sm:mt-0 sm:flex sm:flex-row sm:items-center sm:gap-4 text-sm w-full sm:w-auto">
         <a href="#/events" data-route="/events" class="hover:underline">活動列表</a>
         <a href="#/tickets" data-route="/tickets" class="hover:underline">我的票券</a>
-        <a href="#/checkin" data-route="/checkin" id="nav-link-checkin" class="hidden hover:underline">報到管理</a>
-        <a href="#/admin" data-route="/admin" id="nav-link-admin" class="hidden hover:underline">主辦專區</a>
-        <a href="#/faq" data-route="/faq" class="hover:underline">常見問題</a>
-        <a href="#/onboarding" data-route="/onboarding" class="hover:underline">新手教學</a>
-        <a href="#/contact" data-route="/contact" class="hover:underline">聯絡我們</a>
-        <a href="https://www.lumifarm.org/" target="_blank" rel="noopener noreferrer" class="hover:underline">🏠 回官網</a>
-        <button id="btn-install-app" type="button" class="hidden hover:underline">📲 安裝 App</button>
+        <div id="nav-group-admin" class="nav-group hidden">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-panel-admin">主辦方<span class="nav-group-arrow" aria-hidden="true"></span></button>
+          <div id="nav-panel-admin" class="nav-group-panel">
+            <a href="#/checkin" data-route="/checkin">報到管理</a>
+            <a href="#/admin" data-route="/admin">主辦專區</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="nav-panel-help">說明與聯絡<span class="nav-group-arrow" aria-hidden="true"></span></button>
+          <div id="nav-panel-help" class="nav-group-panel">
+            <a href="#/faq" data-route="/faq">常見問題</a>
+            <a href="#/onboarding" data-route="/onboarding">新手教學</a>
+            <a href="#/contact" data-route="/contact">聯絡我們</a>
+            <a href="https://www.lumifarm.org/" target="_blank" rel="noopener noreferrer">🏠 回官網</a>
+            <button id="btn-install-app" type="button" class="hidden">📲 安裝 App</button>
+          </div>
+        </div>
         <button id="btn-login" class="bg-white text-emerald-800 px-4 py-1.5 rounded-full font-bold shadow hover:shadow-md transition">登入／註冊</button>
         <div id="nav-user-info" class="hidden relative items-center gap-2">
           <button id="nav-user-toggle" type="button" class="flex items-center gap-2">

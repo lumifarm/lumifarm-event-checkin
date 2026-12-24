@@ -347,6 +347,83 @@ summary:focus-visible {
   }
 }
 
+/* 導覽列下拉選單：標題點一下展開（js/nav.js 切換 aria-expanded） */
+.nav-group {
+  position: relative;
+}
+.nav-group.hidden {
+  display: none;
+}
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+.nav-group-toggle:hover,
+.nav-group-current > .nav-group-toggle {
+  text-decoration: underline;
+}
+.nav-group-current > .nav-group-toggle {
+  font-weight: 700;
+}
+.nav-group-arrow {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.nav-group-toggle[aria-expanded="true"] > .nav-group-arrow {
+  transform: translateY(2px) rotate(225deg);
+}
+.nav-group-panel {
+  display: none;
+}
+.nav-group-toggle[aria-expanded="true"] + .nav-group-panel {
+  display: block;
+}
+.nav-group-panel > * {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  text-align: left;
+}
+.nav-group-panel > .hidden {
+  display: none;
+}
+@media (min-width: 640px) {
+  .nav-links > a,
+  #btn-login,
+  #nav-user-name {
+    white-space: nowrap;
+  }
+  #nav-user-name {
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nav-group-panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.25rem);
+    z-index: 20;
+    min-width: 11rem;
+    padding: 0.5rem 0;
+    background-color: #fff;
+    color: var(--color-soil);
+    border-radius: 0.5rem;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  }
+  .nav-group-panel > *:hover {
+    background-color: var(--color-cream);
+  }
+}
+
 /* 手機版選單：展開後佔滿整排，每個項目一行 */
 .nav-brand {
   min-height: 2.75rem;
@@ -371,6 +448,15 @@ summary:focus-visible {
   .nav-links > .hidden,
   .nav-links > a.hidden {
     display: none;
+  }
+  .nav-group-toggle {
+    width: 100%;
+    justify-content: space-between;
+    padding-right: 0.5rem;
+  }
+  .nav-group-panel {
+    margin-left: 0.25rem;
+    border-left: 3px solid var(--color-sun);
   }
   #btn-login {
     justify-content: center;
