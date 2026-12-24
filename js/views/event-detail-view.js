@@ -3,16 +3,12 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/f
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { currentQuery } from "../router.js";
 import { renderTagBadgesHtml, loadTags } from "../tags.js";
-import { courseStatusHtml, seatsText } from "../courseStatus.js";
+import { courseStatusHtml } from "../courseStatus.js";
+import { eventFactsHtml } from "../eventInfo.js";
+import { sponsorBlockHtml } from "../sponsors.js";
 import { getMyTicketForEvent } from "../events.js";
 import { registerActionHtml, wireRegisterButtons } from "../registerAction.js";
 import { escapeHtml, safeImageUrl } from "../escape.js";
-
-function formatDate(ts) {
-  if (!ts) return "時間未定";
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  return d.toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" });
-}
 
 export async function renderEventDetail(container) {
   const eventId = currentQuery().get("id");
@@ -55,6 +51,7 @@ export async function renderEventDetail(container) {
       </a>`
     : "";
 
+  const sponsorHtml = sponsorBlockHtml(ev);
   const summaryHtml = ev.summary
     ? `<div>
         <h2 class="text-lg font-bold text-gray-800 mb-1">活動簡介</h2>
@@ -73,8 +70,8 @@ export async function renderEventDetail(container) {
       ${posterHtml}
       <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">${escapeHtml(ev.title)}</h1>
       ${ev.tags && ev.tags.length > 0 ? `<div class="flex flex-wrap gap-2 mb-2">${renderTagBadgesHtml(ev.tags)}</div>` : ""}
-      <p class="text-gray-500 ${ev.instructor ? "mb-1" : "mb-4"}">${formatDate(ev.date)} · ${escapeHtml(ev.location)}</p>
-      ${ev.instructor ? `<p class="text-gray-700 mb-4">👤 講師：${escapeHtml(ev.instructor)}</p>` : ""}
+      <div class="my-4">${eventFactsHtml(ev, { isPast })}</div>
+      ${sponsorHtml ? `<div class="mb-4">${sponsorHtml}</div>` : ""}
       ${workFormHtml ? `<div class="mb-4">${workFormHtml}</div>` : ""}
       ${courseStatusHtml(ev) ? `<div class="mb-4">${courseStatusHtml(ev)}</div>` : ""}
       ${gameCardHtml ? `<div class="mb-4">${gameCardHtml}</div>` : ""}
@@ -82,13 +79,9 @@ export async function renderEventDetail(container) {
         ${summaryHtml}
         ${contentHtml}
         ${!summaryHtml && !contentHtml ? `<p class="text-gray-500">（尚無活動說明）</p>` : ""}
-        <div class="flex items-center justify-between text-gray-500 border-t pt-3">
-          <span>費用：${ev.price ? `NT$${ev.price}` : "免費"}</span>
-          <span>${seatsText(ev)}${ev.minCap ? `（最低 ${ev.minCap} 人開課）` : ""}</span>
-        </div>
         <div id="event-detail-register" class="border-t pt-4"></div>
       </div>
-      <button id="event-detail-back" type="button" class="inline-block mt-4 text-sm text-emerald-600 underline">
+      <button id="event-detail-back" type="button" class="tap-link mt-4 text-sm text-emerald-700 underline">
         ← 返回
       </button>
     </div>`;
@@ -100,12 +93,14 @@ export async function renderEventDetail(container) {
   });
 
   // 報名區塊跟活動列表卡片用同一套邏輯（registerAction.js），要等登入狀態
-  // 確定後才知道該顯示「請先登入」、「立即報名」還是已報名/繳費狀態。
+  // 確定後才知道該顯示「我要報名」（還沒登入）、「立即報名」還是已報名/繳費狀態。
   const registerEl = container.querySelector("#event-detail-register");
   const unsubscribe = onAuthStateChanged(auth, async (user) => {
     const ticket = user ? await getMyTicketForEvent(user.uid, ev.id) : null;
     registerEl.innerHTML = registerActionHtml(ev, ticket, user, isPast);
     wireRegisterButtons(registerEl, { findEvent: () => ev, user });
+    // 手機版：還可以報名時，把報名按鈕固定在畫面下方，不用捲到最底才找得到
+    registerEl.classList.toggle("register-sticky", Boolean(registerEl.querySelector(".btn-register, .btn-login-register")));
   });
   return () => unsubscribe();
 }

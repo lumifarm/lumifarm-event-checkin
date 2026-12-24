@@ -21,9 +21,11 @@
 - **取消報名（需主辦方審核）**：報名成功後直接跳到「我的票券」引導完成繳費；還沒報到的票券可以在「我的票券」申請取消，取消前會顯示退款須知並依距離活動天數試算退款比例，送出後進入「審核中」，要主辦方在「主辦專區」核准才會真的取消、退還名額；駁回的話活動照常進行、不退費。
 - **報名前問卷（選填）**：新增/編輯活動時可以填一個「報名前需要回答的問題」，有填的話會員按「立即報名」會先跳出視窗要求回答，答了才會真的送出報名；沒填就跟以前一樣直接報名，不影響其他活動。主辦專區的「報名問題回覆」可以選活動查看所有人的回覆。
 - **活動簡介與活動內容分開**：活動列表只顯示「活動簡介」（200 字以內）並附上「📖 查看完整活動內容」連結，完整「活動內容」（500 字以內）在活動詳情頁；主辦專區表單有即時字數統計，超過字數會擋下儲存。舊活動還沒填簡介時，列表會先截取活動內容前 80 字代替。
-- **活動詳情頁可以直接報名**：詳情頁下方有跟活動列表一樣的報名區塊（`js/registerAction.js` 共用同一套邏輯），會顯示登入、報名、繳費狀態。
+- **活動詳情頁可以直接報名**：詳情頁下方有跟活動列表一樣的報名區塊（`js/registerAction.js` 共用同一套邏輯），會顯示登入、報名、繳費狀態。還沒登入時按鈕是「我要報名」，按了直接打開登入視窗，登入後留在同一頁、按鈕變成「立即報名」；手機上報名按鈕會固定在畫面下方。
+- **計畫支持標示**：主辦專區的活動表單可以勾選「這場活動由慈濟基金會青年公益實踐計畫支持」，並選填「參加者得到什麼」（80 字以內）。勾選後活動列表、活動頁、我的票券和報名確認信都會顯示支持標示。正式文字與 Logo 集中在 `js/sponsors.js`；Logo 檔放 `assets/sponsors/` 後在同一個檔案填路徑，沒填就只顯示文字。標示內容要先經支持單位審核再勾選。
+- **年長者與手機友善**：全站文字至少 16px（`tailwind.config.js` 把 `text-xs`～`text-xl` 整體放大一級），手機上的按鈕、輸入框、選單項目至少 44px 高（`css/style.css`「年長者與手機友善」一節）；單獨一行的文字連結請加 `tap-link`。活動的時間、地點、講師、費用、人數一項一行（`js/eventInfo.js`，列表與活動頁共用）。
 - **最低開課人數（選填）**：新增/編輯活動時可以填「最低開課人數」。活動前 7 天是開課確認日（跟取消退費的 7 天門檻對齊，常數在 `js/courseStatus.js` 的 `COURSE_CONFIRM_DAYS_BEFORE`）：確認日前人數不足顯示「⏳ 招生中：還差 N 人成團」；一達到最低人數就顯示「✅ 確定開課」；過了確認日還不足就顯示「❌ 未達開課人數，本活動不開課」並關閉報名。狀態是用活動日期與目前報名人數即時算出來的，不另外存資料庫。未開課要退款給已報名的人，請主辦方自己留意活動管理列表上的狀態並處理退款。
-- **手機版漢堡選單**：導覽列在手機寬度下會收成漢堡選單（右上角按鈕點開/收起），點任一連結會自動收起選單；桌機寬度維持原本橫向排列，不受影響。
+- **手機版漢堡選單**：導覽列在手機寬度下會收成選單（右上角「☰ 選單」按鈕點開/收起），展開後在標題下方佔滿整排、一項一行，點任一連結會自動收起選單；桌機寬度維持原本橫向排列，不受影響。
 - **PWA（加到手機主畫面）**：`manifest.webmanifest` + `sw.js`（Service Worker）+ `js/pwa.js`。
   - 主畫面圖示在 `assets/icons/`（從 `assets/logo.webp` 裁出來的 192/512、Android 可遮罩版 maskable、iPhone 的 apple-touch-icon 180、favicon）。
   - 導覽列的「📲 安裝 App」：Android／電腦版 Chrome 直接跳出安裝視窗；iPhone 顯示「Safari 分享 → 加入主畫面」教學；LINE、Facebook 內建瀏覽器提示先改用 Safari／Chrome 開啟。已經是從主畫面打開的不會顯示。
@@ -65,6 +67,8 @@ js/profile.js             投保個資（真實姓名/身分證字號/出生年�
 js/workPoints.js          換工點數的讀取、發放/扣點、歷史紀錄
 js/discounts.js           出席折扣券的門檻計算、核發、讀取
 js/notify.js              寄信統一入口，經寄信中繼站（worker/mailer.js）寄出
+js/eventInfo.js           活動時間/地點/講師/費用/人數的共用顯示（活動列表與活動頁）
+js/sponsors.js            計畫支持標示的正式文字、Logo 與顯示方式
 js/courseStatus.js        最低開課人數的開課狀態計算（招生中／確定開課／不開課）
 js/registerAction.js      活動列表卡片與活動詳情頁共用的報名區塊（按鈕、報名/繳費狀態、報名前問卷）
 js/views/*.js             各路由畫面：把 HTML 畫進傳入的容器、回傳 cleanup 函式
@@ -78,7 +82,7 @@ firestore.rules           Firestore 安全性規則
 | Collection | 欄位 |
 | --- | --- |
 | `users/{uid}` | uid, name, email, photoURL, totalEvents, attendedEvents, cancelledEvents, createdAt, realName（真實姓名，可省略表示未填）, nationalId（身分證字號，可省略表示未填）, birthDate（出生年月日字串 YYYY-MM-DD，可省略表示未填）, workPoints（換工點數餘額，number，可省略表示 0，只有主辦方能寫）, regularAttendedCount（number，可省略表示 0，只算「非換工活動」的出席次數，用來算折扣券門檻，只有主辦方能寫） |
-| `events/{eventId}` | title, summary（string，可省略，活動簡介，200 字以內，顯示在活動列表；沒填時列表會截取 description 前 80 字代替）, description（活動內容，500 字以內，顯示在活動詳情頁）, date (Timestamp), location, instructor（string，可省略，講師資訊，例如「光農合作社群創辦人 林奕衡」）, price (number), maxCap (number, 可省略表示不限), minCap（number，可省略，最低開課人數）, currentCount (number), posterUrl (string, 可省略), tags (string[], 值對應 `eventTags` collection 的文件 id), registrationQuestion（string，可省略，報名前要回答的問題，沒填就不會跳出問答視窗） |
+| `events/{eventId}` | title, summary（string，可省略，活動簡介，200 字以內，顯示在活動列表；沒填時列表會截取 description 前 80 字代替）, description（活動內容，500 字以內，顯示在活動詳情頁）, date (Timestamp), location, instructor（string，可省略，講師資訊，例如「光農合作社群創辦人 林奕衡」）, price (number), maxCap (number, 可省略表示不限), minCap（number，可省略，最低開課人數）, currentCount (number), posterUrl (string, 可省略), tags (string[], 值對應 `eventTags` collection 的文件 id), registrationQuestion（string，可省略，報名前要回答的問題，沒填就不會跳出問答視窗）, sponsor（string，可省略，計畫支持單位代號，目前只有 `"tzuchi-youth"`，對應 `js/sponsors.js`）, sponsorNote（string，可省略，80 字以內，參加者因為這份支持得到什麼；沒填且活動免費時顯示預設句） |
 | `tickets/{ticketId}` | ticketId, userId, eventId, paymentStatus ("unpaid"/"pending"/"paid"), paymentNote, paymentSubmittedAt, isCheckedIn (bool), checkedInAt, isCancelled (bool), cancelledAt, refundPercent, cancelRequestStatus ("pending"/"approved"/null), cancelRequestedAt, cancelRefundPercent, securityCode, createdAt, workPointsAwarded（bool，可省略，這張票券是否已經因為某場換工活動被一鍵發放過點數，避免重複發放）, discountApplied（bool，可省略，這張票券報名當下是否套用了出席折扣券）, couponId（string，可省略，套用的那張折扣券 id）, registrationAnswer（string，可省略，報名當下對 registrationQuestion 的回覆） |
 | `reviews/{reviewId}` | userId, eventId, rating (1-5), comment, createdAt |
 | `eventTags/{tagId}` | label（標籤名稱）, icon（emoji）, color（`js/tags.js` 的 `TAG_COLORS` 之一，對應 `css/style.css` 的 `.badge-tag-*`）, order（排序用數字）。所有人可讀，只有主辦方能寫。 |

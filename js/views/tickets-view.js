@@ -7,14 +7,10 @@ import { getMyPointsBalance, getMyPointsHistory } from "../workPoints.js";
 import { getMyCoupons, DISCOUNT_PERCENT } from "../discounts.js";
 import { notifyAdmin } from "../notify.js";
 import { courseStatusHtml } from "../courseStatus.js";
+import { eventDateText } from "../eventInfo.js";
+import { sponsorLineHtml } from "../sponsors.js";
 import { companionsOf, ticketAmount } from "../companions.js";
 import { saveOfflineTickets, loadOfflineTickets } from "../offlineTickets.js";
-
-function formatDate(ts) {
-  if (!ts) return "時間未定";
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  return d.toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" });
-}
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -152,13 +148,14 @@ export function renderTickets(container) {
   container.innerHTML = `
     <div class="max-w-3xl mx-auto">
       <p id="login-prompt" class="hidden text-center text-gray-500 py-16">請先登入以查看你的個人中心與票券。</p>
-      <section id="profile-section" class="hidden mb-8"></section>
       <div id="offline-banner" class="hidden mb-4"></div>
       <h2 class="text-xl font-bold text-gray-800 mb-3">🎫 我的票券</h2>
       <div id="ticket-list" class="hidden space-y-4"></div>
 
       <h2 id="ticket-history-heading" class="hidden text-xl font-bold text-gray-500 mt-10 mb-3">已結束或已取消的活動</h2>
       <div id="ticket-history-list" class="space-y-4"></div>
+
+      <section id="profile-section" class="hidden mt-10"></section>
     </div>`;
 
   const profileSection = container.querySelector("#profile-section");
@@ -205,14 +202,14 @@ export function renderTickets(container) {
       const card = document.createElement("div");
       card.className = "card rounded-xl p-5 flex flex-col md:flex-row gap-4 items-start";
       const qr = document.createElement("div");
-      qr.className = "shrink-0";
+      qr.className = "ticket-qr shrink-0";
       const info = document.createElement("div");
       const title = document.createElement("h3");
       title.className = "font-bold text-gray-800";
       title.textContent = t.title;
       const meta = document.createElement("p");
       meta.className = "text-sm text-gray-500";
-      meta.textContent = `${t.date ? formatDate(new Date(t.date)) : "時間未定"} · ${t.location}`;
+      meta.textContent = `${t.date ? eventDateText(new Date(t.date)) : "時間未定"} · ${t.location}`;
       info.append(title, meta);
       if (t.companions?.length) {
         const kids = document.createElement("p");
@@ -325,10 +322,10 @@ export function renderTickets(container) {
     if (t.isCancelled) {
       return `
       <div class="card rounded-xl p-5 opacity-75">
-        <h3 class="font-bold text-gray-800">${
+        <h3 class="text-lg font-bold text-gray-800">${
           t.event ? `<a href="#/event?id=${encodeURIComponent(t.eventId)}" class="hover:underline">${escapeHtml(t.event.title || "")}</a>` : "活動已刪除"
         }</h3>
-        <p class="text-sm text-gray-500">${formatDate(t.event?.date)} · ${escapeHtml(t.event?.location || "")}</p>
+        <p class="text-sm text-gray-500">${eventDateText(t.event?.date)} · ${escapeHtml(t.event?.location || "")}</p>
         <div class="flex flex-wrap gap-2 mt-2">
           <span class="badge badge-red">${t.cancelledBy === "admin" ? "已由主辦單位取消" : "已取消"}</span>
         </div>
@@ -346,16 +343,16 @@ export function renderTickets(container) {
 
     let actionHtml;
     if (t.isCheckedIn) {
-      actionHtml = `<a href="#/review?eventId=${t.eventId}" class="inline-block mt-3 text-sm text-emerald-600 underline">填寫活動評價</a>`;
+      actionHtml = `<a href="#/review?eventId=${t.eventId}" class="tap-link mt-3 text-sm text-emerald-700 underline">填寫活動評價</a>`;
     } else if (cancelPending) {
       actionHtml = `<p class="text-sm text-yellow-700 mt-3">取消申請審核中，主辦方確認前活動仍照常進行，尚未退費。</p>`;
     } else if (isPast) {
       actionHtml = `<p class="text-sm text-gray-500 mt-3">活動已結束</p>`;
     } else if (canCancelDirectly(t, t.event)) {
       // 還沒付錢（未繳費或免費活動）可以直接取消，不用等主辦方審核
-      actionHtml = `<button data-cancel-id="${t.id}" class="btn-cancel-direct inline-block mt-3 text-sm text-red-600 underline">取消報名</button>`;
+      actionHtml = `<button data-cancel-id="${t.id}" class="btn-cancel-direct tap-link mt-3 text-sm text-red-600 underline">取消報名</button>`;
     } else {
-      actionHtml = `<button data-cancel-id="${t.id}" class="btn-cancel-ticket inline-block mt-3 text-sm text-red-600 underline">申請取消報名</button>`;
+      actionHtml = `<button data-cancel-id="${t.id}" class="btn-cancel-ticket tap-link mt-3 text-sm text-red-600 underline">申請取消報名</button>`;
     }
 
     const isLaborExchange = (t.event?.tags || []).includes("labor-exchange");
@@ -368,12 +365,12 @@ export function renderTickets(container) {
 
     return `
       <div class="card rounded-xl p-5 flex flex-col md:flex-row gap-4 items-start">
-        <div id="qr-${t.id}" class="shrink-0"></div>
+        <div id="qr-${t.id}" class="ticket-qr shrink-0"></div>
         <div class="flex-1 w-full">
-          <h3 class="font-bold text-gray-800">${
+          <h3 class="text-lg font-bold text-gray-800">${
             t.event ? `<a href="#/event?id=${encodeURIComponent(t.eventId)}" class="hover:underline">${escapeHtml(t.event.title || "")}</a>` : "活動已刪除"
           }</h3>
-          <p class="text-sm text-gray-500">${formatDate(t.event?.date)} · ${escapeHtml(t.event?.location || "")}</p>
+          <p class="text-sm text-gray-500">${eventDateText(t.event?.date)} · ${escapeHtml(t.event?.location || "")}</p>
           <div class="flex flex-wrap gap-2 mt-2">
             <span class="badge ${pay.cls}">${pay.text}</span>
             <span class="badge ${t.isCheckedIn ? "badge-blue" : "badge-gray"}">
@@ -382,6 +379,7 @@ export function renderTickets(container) {
             ${cancelPending ? `<span class="badge badge-yellow">取消審核中</span>` : ""}
           </div>
           ${!isPast && courseStatusHtml(t.event) ? `<div class="mt-2">${courseStatusHtml(t.event)}</div>` : ""}
+          ${sponsorLineHtml(t.event) ? `<div class="mt-2">${sponsorLineHtml(t.event)}</div>` : ""}
           ${companionsHtml(t)}
           ${workFormHtml}
           ${
@@ -459,7 +457,7 @@ export function renderTickets(container) {
 
     profileSection.innerHTML = `
       <div class="flex items-center gap-4">
-        <img src="${escapeHtml(user.photoURL || "")}" class="w-16 h-16 rounded-full border" />
+        <img src="${escapeHtml(user.photoURL || "assets/icons/icon-192.png")}" alt="" class="w-16 h-16 rounded-full border" />
         <div>
           <p class="text-xl font-bold">${escapeHtml(user.displayName || "")}</p>
           <p class="text-sm text-gray-500">${escapeHtml(user.email || "")}</p>

@@ -23,15 +23,16 @@
 </head>
 <body class="min-h-screen">
   <nav class="site-nav text-white shadow">
-    <div class="px-4 py-3 flex items-center justify-between">
-      <a href="#/events" class="font-bold text-lg flex items-center gap-2">
+    <div class="px-4 py-3 flex flex-wrap items-center justify-between sm:flex-nowrap">
+      <a href="#/events" class="nav-brand font-bold text-lg flex items-center gap-2">
         <img src="assets/logo.webp" alt="光農合作社群 logo" class="w-9 h-9 rounded-full border-2 border-amber-200/70 shadow" />
-        <span>🌱 光農合作社群-活動報名系統</span>
+        <span class="sm:hidden">光農活動報名</span>
+        <span class="hidden sm:inline">🌱 光農合作社群-活動報名系統</span>
       </a>
-      <button id="nav-toggle" type="button" class="sm:hidden text-2xl leading-none px-2" aria-label="開啟選單" aria-expanded="false">
-        &#9776;
+      <button id="nav-toggle" type="button" class="nav-toggle sm:hidden" aria-controls="nav-links" aria-expanded="false">
+        <span aria-hidden="true">&#9776;</span> 選單
       </button>
-      <div id="nav-links" class="hidden flex-col items-start gap-3 mt-3 sm:mt-0 sm:flex sm:flex-row sm:items-center sm:gap-4 text-sm w-full sm:w-auto">
+      <div id="nav-links" class="nav-links hidden flex-col items-stretch gap-1 mt-3 sm:mt-0 sm:flex sm:flex-row sm:items-center sm:gap-4 text-sm w-full sm:w-auto">
         <a href="#/events" data-route="/events" class="hover:underline">活動列表</a>
         <a href="#/tickets" data-route="/tickets" class="hover:underline">我的票券</a>
         <a href="#/checkin" data-route="/checkin" id="nav-link-checkin" class="hidden hover:underline">報到管理</a>
@@ -45,9 +46,9 @@
         <div id="nav-user-info" class="hidden relative items-center gap-2">
           <button id="nav-user-toggle" type="button" class="flex items-center gap-2">
             <img id="nav-user-photo" class="w-8 h-8 rounded-full border-2 border-white" />
-            <span id="nav-user-name" class="hidden sm:inline"></span>
+            <span id="nav-user-name"></span>
           </button>
-          <div id="nav-user-menu" class="hidden absolute right-0 top-10 bg-white text-gray-800 rounded-lg shadow-lg py-2 w-40 z-20">
+          <div id="nav-user-menu" class="hidden absolute left-0 sm:left-auto sm:right-0 top-10 bg-white text-gray-800 rounded-lg shadow-lg py-2 w-40 z-20">
             <a href="#/profile" data-route="/profile" class="block px-4 py-2 text-sm hover:bg-gray-100">資料維護</a>
             <button id="btn-logout" type="button" class="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100">登出</button>
           </div>

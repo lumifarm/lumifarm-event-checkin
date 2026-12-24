@@ -103,7 +103,8 @@ async function withBusy(btn, busyText, fn) {
   }
 }
 
-export function openAuthModal() {
+// hint：為什麼要登入（例如按了「我要報名」），顯示在視窗最上面
+export function openAuthModal({ hint = "" } = {}) {
   const dialog = openDialog("登入／註冊", () => dialog.close());
   const { content, close } = dialog;
 
@@ -119,6 +120,7 @@ export function openAuthModal() {
     b.setAttribute("role", "tab");
     tabs.appendChild(b);
   });
+  if (hint) content.appendChild(el("p", "text-base font-bold text-emerald-800", hint));
   content.append(tabs, panel, button("text-sm text-gray-500 underline", "關閉", close));
 
   function showTab(name) {

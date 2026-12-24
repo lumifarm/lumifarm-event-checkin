@@ -4,15 +4,11 @@ import { listEvents, getMyTicketForEvent } from "../events.js";
 import { renderTagBadgesHtml, getTags, loadTags } from "../tags.js";
 import { getMyProfile, isProfileComplete } from "../profile.js";
 import { getMyCoupons } from "../discounts.js";
-import { courseStatusHtml, seatsText } from "../courseStatus.js";
+import { courseStatusHtml } from "../courseStatus.js";
+import { eventFactsHtml } from "../eventInfo.js";
+import { sponsorLineHtml } from "../sponsors.js";
 import { registerActionHtml, wireRegisterButtons } from "../registerAction.js";
 import { escapeHtml, safeImageUrl } from "../escape.js";
-
-function formatDate(ts) {
-  if (!ts) return "時間未定";
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  return d.toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" });
-}
 
 function eventDateOf(ev) {
   if (!ev.date) return null;
@@ -67,24 +63,20 @@ export function renderEvents(container) {
       : "";
 
     return `
-      <div class="card rounded-2xl p-6 md:p-8 flex flex-col gap-4 ${isPast ? "opacity-75" : ""}">
+      <div class="card rounded-2xl p-5 md:p-8 flex flex-col gap-4 ${isPast ? "opacity-75" : ""}">
         ${posterHtml}
         <h3 class="text-xl md:text-2xl font-bold text-gray-800">
           <a href="${detailHref}" class="hover:underline hover:text-emerald-800">${escapeHtml(ev.title)}</a>
         </h3>
         ${ev.tags && ev.tags.length > 0 ? `<div class="flex flex-wrap gap-2">${renderTagBadgesHtml(ev.tags)}</div>` : ""}
-        <p class="text-sm md:text-base text-gray-500">${formatDate(ev.date)} · ${escapeHtml(ev.location)}</p>
-        ${ev.instructor ? `<p class="text-sm md:text-base text-gray-700">👤 講師：${escapeHtml(ev.instructor)}</p>` : ""}
+        ${sponsorLineHtml(ev)}
+        ${eventFactsHtml(ev, { isPast })}
         <p class="text-sm md:text-base text-gray-600 leading-relaxed">${escapeHtml(eventSummary(ev))}</p>
-        <a href="${detailHref}" class="self-start text-sm md:text-base font-bold text-emerald-700 hover:text-emerald-900 underline underline-offset-4">
+        <a href="${detailHref}" class="tap-link self-start text-sm md:text-base font-bold text-emerald-700 hover:text-emerald-900 underline underline-offset-4">
           📖 查看完整活動內容 →
         </a>
         <div class="flex-1"></div>
         ${courseStatusHtml(ev)}
-        <div class="flex items-center justify-between text-sm md:text-base text-gray-500">
-          <span>費用：${ev.price ? `NT$${ev.price}` : "免費"}</span>
-          <span>${seatsText(ev)}${ev.minCap ? `（最低 ${ev.minCap} 人開課）` : ""}</span>
-        </div>
         <div>${registerActionHtml(ev, ticket, user, isPast)}</div>
       </div>`;
   }

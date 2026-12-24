@@ -4,6 +4,7 @@ import { BANK_INFO, paymentDeadlineOf, formatDeadline, PAYMENT_DEADLINE_DAYS } f
 import { DISCOUNT_PERCENT } from "./discounts.js";
 import { notifyMember } from "./notify.js";
 import { ticketAmount } from "./companions.js";
+import { sponsorStatement, sponsorNoteText } from "./sponsors.js";
 
 const TICKETS_URL = "https://checkin.lumifarm.org/#/tickets";
 const EVENT_URL = "https://checkin.lumifarm.org/#/event?id=";
@@ -21,6 +22,12 @@ function eventInfoLines(ev) {
     `活動時間：${date ? date.toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" }) : "時間未定"}`,
     `活動地點：${ev?.location || "（請見活動頁面）"}`,
   ];
+}
+
+// 計畫支持標示（只有勾選支持單位的活動才有）
+function sponsorLines(ev) {
+  const statement = sponsorStatement(ev);
+  return statement ? ["", statement, sponsorNoteText(ev)].filter((line, i) => i === 0 || line) : [];
 }
 
 // 應繳金額（含同行孩童，折扣券只折家長本人那一份）
@@ -53,6 +60,7 @@ export function sendRegistrationEmail({ ev, toEmail, toName, discountApplied, co
         ...eventInfoLines(ev),
         "",
         `活動當天請打開「我的票券」出示 QR Code 報到：${TICKETS_URL}`,
+        ...sponsorLines(ev),
         ...SIGNATURE,
       ],
     });
@@ -73,6 +81,7 @@ export function sendRegistrationEmail({ ev, toEmail, toName, discountApplied, co
       ...eventInfoLines(ev),
       "",
       ...bankInfoLines(ev, discountApplied, companions),
+      ...sponsorLines(ev),
       ...SIGNATURE,
     ],
   });

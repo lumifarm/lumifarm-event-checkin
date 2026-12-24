@@ -1,3 +1,4 @@
+import { TZUCHI_YOUTH, SPONSOR_NOTE_MAX_CHARS, sponsorStatement } from "../sponsors.js";
 import { auth } from "../firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
 import { isCurrentUserAdmin } from "../checkin.js";
@@ -253,6 +254,26 @@ export function renderAdmin(container) {
               <label class="text-sm text-gray-600 block mb-1">活動標籤（可複選）</label>
               <div id="ev-tags" class="flex flex-wrap gap-3 text-sm"></div>
               <p class="text-xs text-gray-500 mt-1">要新增或修改標籤，請到下方「活動標籤管理」。</p>
+            </div>
+            <div class="border rounded-lg p-3">
+              <label class="flex items-start gap-2 text-sm text-gray-700">
+                <input id="ev-sponsor" type="checkbox" class="mt-1" />
+                <span>這場活動由慈濟基金會青年公益實踐計畫支持</span>
+              </label>
+              <p class="text-xs text-gray-500 mt-1">
+                勾選後，活動列表、活動頁、票券和報名確認信都會顯示支持標示。標示內容要先經慈濟主辦單位審核，通過後再勾選。
+              </p>
+              <label for="ev-sponsor-note" class="text-sm text-gray-600 block mt-3 mb-1">
+                參加者得到什麼（選填，${SPONSOR_NOTE_MAX_CHARS} 字以內）
+              </label>
+              <textarea
+                id="ev-sponsor-note"
+                rows="2"
+                maxlength="${SPONSOR_NOTE_MAX_CHARS}"
+                class="w-full border rounded-lg p-2"
+                placeholder="例如：因為有這份支持，這場的講師、午餐和保險都已準備好。"
+              ></textarea>
+              <p class="text-xs text-gray-500 mt-1">不填的話，免費活動會顯示「因為有這份支持，這場活動可以免費參加。」</p>
             </div>
             <div>
               <label class="text-sm text-gray-600 block mb-1">報名前需要回答的問題（選填）</label>
@@ -543,6 +564,8 @@ export function renderAdmin(container) {
     minCap: container.querySelector("#ev-mincap"),
     posterUrl: container.querySelector("#ev-poster-url"),
     registrationQuestion: container.querySelector("#ev-registration-question"),
+    sponsor: container.querySelector("#ev-sponsor"),
+    sponsorNote: container.querySelector("#ev-sponsor-note"),
   };
 
   const evTagsEl = container.querySelector("#ev-tags");
@@ -639,6 +662,8 @@ export function renderAdmin(container) {
     fields.minCap.value = ev.minCap || "";
     fields.posterUrl.value = ev.posterUrl || "";
     fields.registrationQuestion.value = ev.registrationQuestion || "";
+    fields.sponsor.checked = ev.sponsor === TZUCHI_YOUTH;
+    fields.sponsorNote.value = ev.sponsorNote || "";
     showPosterPreview(ev.posterUrl || null);
     setCheckedTags(ev.tags || []);
     formTitleEl.textContent = `編輯活動：${ev.title || ""}`;
@@ -663,6 +688,8 @@ export function renderAdmin(container) {
       minCap: fields.minCap.value.trim() === "" ? null : Number(fields.minCap.value),
       posterUrl: fields.posterUrl.value.trim() || null,
       registrationQuestion: fields.registrationQuestion.value.trim() || null,
+      sponsor: fields.sponsor.checked ? TZUCHI_YOUTH : null,
+      sponsorNote: fields.sponsor.checked ? fields.sponsorNote.value.trim() || null : null,
       tags: getCheckedTags(),
     };
     if (!data.title || !data.date) {
@@ -720,6 +747,12 @@ export function renderAdmin(container) {
       ev.instructor ? ` · 講師：${ev.instructor}` : ""
     }`;
     info.append(title, detail);
+    if (sponsorStatement(ev)) {
+      const sponsorEl = document.createElement("p");
+      sponsorEl.className = "text-sm text-emerald-800 mt-1";
+      sponsorEl.textContent = "🤝 已標示慈濟計畫支持";
+      info.appendChild(sponsorEl);
+    }
     const statusText = courseStatusText(ev);
     if (statusText) {
       const statusEl = document.createElement("p");
@@ -1926,7 +1959,7 @@ export function renderAdmin(container) {
     tagListEl.innerHTML = "";
     getTags().forEach((tag) => {
       const row = document.createElement("div");
-      row.className = "flex items-center justify-between gap-3";
+      row.className = "flex flex-wrap items-center justify-between gap-3";
 
       const badge = document.createElement("span");
       badge.innerHTML = tagBadgeHtml(tag);

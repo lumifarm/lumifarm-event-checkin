@@ -132,6 +132,8 @@ export async function createEvent(data) {
     posterUrl: data.posterUrl || null,
     tags: data.tags || [],
     registrationQuestion: data.registrationQuestion || null,
+    sponsor: data.sponsor || null,
+    sponsorNote: data.sponsorNote || null,
     currentCount: 0,
     paidCount: 0,
   });
@@ -151,6 +153,8 @@ export async function updateEvent(eventId, data) {
     posterUrl: data.posterUrl || null,
     tags: data.tags || [],
     registrationQuestion: data.registrationQuestion || null,
+    sponsor: data.sponsor || null,
+    sponsorNote: data.sponsorNote || null,
   });
 }
 
