@@ -2,7 +2,7 @@
 // 內容依官網 https://www.lumifarm.org/privacy/ 整理成報名系統會用到的部分；
 // 官網那頁改了，這裡也要一起改，並把 PRIVACY_NOTICE_VERSION 換成新的日期
 // （會員同意的是哪一版，會跟同意時間一起存在 users/{uid}）。
-export const PRIVACY_NOTICE_VERSION = "2026-12-24";
+export const PRIVACY_NOTICE_VERSION = "2026-12-24.2";
 export const PRIVACY_NOTICE_TITLE = "個人資料蒐集、處理及利用告知";
 export const PRIVACY_PAGE_URL = "https://www.lumifarm.org/privacy/";
 
@@ -22,7 +22,8 @@ const SECTIONS = [
     [
       "期間：保存到你要求刪除為止；已辦理的保險或依法需要保存的紀錄除外。",
       "地區：資料存放在 Google Firebase 雲端資料庫，伺服器可能位於台灣以外。通知信經由 Cloudflare 與 EmailJS 寄送。",
-      "對象：只有光農的主辦方看得到；投保資料只提供給承辦該場活動保險的保險公司。除了法律要求的情況，不會提供給其他人、不販售，也不用在行銷或廣告。",
+      "對象：只有光農的主辦方看得到；投保資料只提供給承辦該場活動保險的保險公司。除了法律要求和下面這一項，不會提供給其他人、不販售，也不用在行銷或廣告。",
+      "慈濟計畫支持的活動：現場簽到表（姓名和簽名）與活動照片、影片會提供給慈濟基金會，用於計畫核銷、成果和宣傳，不含身分證字號與生日。不想入鏡請告訴現場工作人員，一樣可以參加。",
       "方式：以電子郵件聯絡你，以及在報名系統處理報名、繳費與報到。",
     ],
   ],
