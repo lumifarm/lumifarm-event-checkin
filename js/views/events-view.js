@@ -38,13 +38,19 @@ export function renderEvents(container) {
       <div id="tag-filter" class="flex flex-wrap gap-2 mb-4"></div>
       <div id="event-list" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
 
-      <h2 id="past-events-heading" class="hidden text-2xl font-bold text-gray-500 mt-12 mb-4">過往活動</h2>
-      <div id="past-event-list" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+      <h2 id="past-events-heading" class="hidden mt-12 mb-4">
+        <button id="past-events-toggle" type="button" class="past-toggle" aria-expanded="false" aria-controls="past-event-list">
+          <span id="past-events-label"></span><span class="nav-group-arrow" aria-hidden="true"></span>
+        </button>
+      </h2>
+      <div id="past-event-list" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6"></div>
     </div>`;
 
   const listEl = container.querySelector("#event-list");
   const pastListEl = container.querySelector("#past-event-list");
   const pastHeadingEl = container.querySelector("#past-events-heading");
+  const pastToggleEl = container.querySelector("#past-events-toggle");
+  const pastLabelEl = container.querySelector("#past-events-label");
   const tagFilterEl = container.querySelector("#tag-filter");
   const profileBannerEl = container.querySelector("#profile-incomplete-banner");
   const couponBannerEl = container.querySelector("#coupon-banner");
@@ -54,6 +60,9 @@ export function renderEvents(container) {
   let cachedTickets = {};
   let cachedUser = null;
   let activeTag = null;
+  // 過往活動預設收合，點了才產生卡片（海報也到那時才下載）；切換標籤時維持使用者的選擇。
+  let pastEvents = [];
+  let pastOpen = false;
 
   function eventCardHtml(ev, ticket, user, isPast) {
     const detailHref = `#/event?id=${encodeURIComponent(ev.id)}`;
@@ -122,8 +131,8 @@ export function renderEvents(container) {
       listEl.innerHTML = `<p class="text-gray-500 col-span-full text-center py-8">${
         activeTag ? "這個分類目前沒有活動" : "目前尚無活動"
       }</p>`;
-      pastListEl.innerHTML = "";
-      pastHeadingEl.classList.add("hidden");
+      pastEvents = [];
+      renderPast();
       return;
     }
 
@@ -139,7 +148,7 @@ export function renderEvents(container) {
       const d = eventDateOf(ev);
       return !d || d >= now;
     });
-    const past = sorted.filter((ev) => {
+    pastEvents = sorted.filter((ev) => {
       const d = eventDateOf(ev);
       return d && d < now;
     });
@@ -150,14 +159,23 @@ export function renderEvents(container) {
         : `<p class="text-gray-500 col-span-full text-center py-8">目前尚無近期活動</p>`;
     wireRegisterButtons(listEl, { findEvent: (id) => cachedEvents.find((e) => e.id === id), user });
 
-    if (past.length > 0) {
-      pastHeadingEl.classList.remove("hidden");
-      pastListEl.innerHTML = past.map((ev) => eventCardHtml(ev, cachedTickets[ev.id], user, true)).join("");
-    } else {
-      pastHeadingEl.classList.add("hidden");
-      pastListEl.innerHTML = "";
-    }
+    renderPast();
   }
+
+  function renderPast() {
+    pastHeadingEl.classList.toggle("hidden", pastEvents.length === 0);
+    pastLabelEl.textContent = `${pastOpen ? "收起" : "看"}過往活動（${pastEvents.length} 場）`;
+    pastToggleEl.setAttribute("aria-expanded", String(pastOpen));
+    pastListEl.classList.toggle("hidden", !pastOpen);
+    pastListEl.innerHTML = pastOpen
+      ? pastEvents.map((ev) => eventCardHtml(ev, cachedTickets[ev.id], cachedUser, true)).join("")
+      : "";
+  }
+
+  pastToggleEl.addEventListener("click", () => {
+    pastOpen = !pastOpen;
+    renderPast();
+  });
 
   async function render() {
     listEl.innerHTML = `<p class="text-gray-500 col-span-full text-center py-8">載入中...</p>`;

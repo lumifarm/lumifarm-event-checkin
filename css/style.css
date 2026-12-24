@@ -368,6 +368,19 @@ summary:focus-visible {
 .nav-group-current > .nav-group-toggle {
   font-weight: 700;
 }
+.past-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  background: #fffdf7;
+  color: var(--color-leaf);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
 .nav-group-arrow {
   width: 0.5rem;
   height: 0.5rem;
@@ -376,7 +389,8 @@ summary:focus-visible {
   transform: translateY(-2px) rotate(45deg);
   transition: transform 0.15s ease;
 }
-.nav-group-toggle[aria-expanded="true"] > .nav-group-arrow {
+.nav-group-toggle[aria-expanded="true"] > .nav-group-arrow,
+.past-toggle[aria-expanded="true"] > .nav-group-arrow {
   transform: translateY(2px) rotate(225deg);
 }
 .nav-group-panel {
